@@ -1,0 +1,2770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Goldenwing Archipelago — Low-Poly Co-op Flight</title>
+  <style>
+    :root {
+      --glass: rgba(255, 248, 236, 0.82);
+      --glass-dark: rgba(42, 34, 38, 0.78);
+      --ink: #332b29;
+      --accent: #ee6055;
+      --accent-2: #2fb5b8;
+      --gold: #f4b942;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #f5b982;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: var(--ink);
+      touch-action: none;
+      overscroll-behavior: none;
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    /* Top HUD */
+    #hud-top {
+      position: fixed;
+      top: calc(10px + var(--safe-top));
+      left: calc(10px + var(--safe-left));
+      right: calc(10px + var(--safe-right));
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 20;
+      flex-wrap: wrap;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      background: var(--glass);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(255, 255, 255, 0.72);
+      box-shadow: 0 6px 18px rgba(85, 50, 24, 0.16);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .icon-btn {
+      background: var(--glass);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(255, 255, 255, 0.72);
+      box-shadow: 0 6px 18px rgba(85, 50, 24, 0.16);
+      border-radius: 999px;
+      height: 34px;
+      min-width: 34px;
+      padding: 0 10px;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.93);
+    }
+
+    .icon-btn.active {
+      background: var(--accent-2);
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.9);
+    }
+
+    .ring-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      border: 2.5px solid #e69d24;
+      background: #fff2b2;
+      box-shadow: 0 0 8px rgba(244, 185, 66, 0.85);
+      display: inline-block;
+    }
+
+    #compass-arrow {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      line-height: 16px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--accent);
+      transition: transform 0.08s linear;
+    }
+
+    #compass-alt {
+      font-size: 11px;
+      color: #8c5d3c;
+      font-weight: 800;
+    }
+
+    /* Numbers-Only Multiplayer Pill */
+    #mp-panel {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 6px 4px 10px;
+    }
+
+    #mp-status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #9e938a;
+      flex-shrink: 0;
+    }
+
+    #mp-status-dot.online {
+      background: #3bbd7c;
+      box-shadow: 0 0 8px rgba(59, 189, 124, 0.75);
+    }
+
+    #mp-status-dot.connecting {
+      background: var(--gold);
+    }
+
+    .mp-btn {
+      border: none;
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      background: var(--ink);
+      color: #fff;
+      transition: transform 0.1s ease;
+    }
+
+    .mp-btn.accent { background: var(--accent); }
+    .mp-btn.secondary { background: var(--accent-2); }
+    .mp-btn:active { transform: scale(0.94); }
+
+    #room-code-input {
+      width: 64px;
+      border: 1.5px solid rgba(51, 43, 41, 0.24);
+      border-radius: 999px;
+      padding: 4px 8px;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      text-align: center;
+      background: rgba(255, 255, 255, 0.92);
+      color: var(--ink);
+      outline: none;
+      font-variant-numeric: tabular-nums;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    #room-code-badge {
+      background: rgba(244, 185, 66, 0.28);
+      border: 1px solid rgba(230, 157, 36, 0.45);
+      padding: 3px 9px;
+      border-radius: 999px;
+      letter-spacing: 2px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      top: calc(64px + var(--safe-top));
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: var(--glass-dark);
+      color: #fff9ef;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      z-index: 30;
+      text-align: center;
+      max-width: 88vw;
+      box-shadow: 0 8px 24px rgba(40, 22, 12, 0.26);
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Flight Telemetry Pill */
+    #flight-pill {
+      position: fixed;
+      bottom: calc(12px + var(--safe-bottom));
+      left: calc(12px + var(--safe-left));
+      z-index: 15;
+      pointer-events: none;
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+    }
+
+    /* PC Control Hints */
+    #pc-hints {
+      position: fixed;
+      bottom: calc(12px + var(--safe-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255, 248, 236, 0.74);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border: 1px solid rgba(255, 255, 255, 0.68);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #423632;
+      pointer-events: none;
+      z-index: 15;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(60, 35, 18, 0.1);
+    }
+
+    #pc-hints kbd {
+      background: rgba(51, 43, 41, 0.12);
+      border-radius: 5px;
+      padding: 1px 5px;
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 11px;
+    }
+
+    /* Mobile Touch Controls */
+    #touch-controls {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 25;
+      display: none;
+    }
+
+    body.touch-mode #touch-controls { display: block; }
+    body.touch-mode #pc-hints { display: none; }
+    body.touch-mode #flight-pill {
+      bottom: auto;
+      top: calc(56px + var(--safe-top));
+      left: calc(10px + var(--safe-left));
+      padding: 4px 10px;
+    }
+
+    /* Virtual Flight Thumbstick (Bottom-Left) */
+    #stick-base {
+      position: fixed;
+      bottom: calc(20px + var(--safe-bottom));
+      left: calc(18px + var(--safe-left));
+      width: 138px;
+      height: 138px;
+      border-radius: 50%;
+      background: rgba(255, 248, 236, 0.42);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border: 2px solid rgba(255, 255, 255, 0.78);
+      box-shadow: 0 10px 26px rgba(60, 35, 18, 0.18);
+      pointer-events: auto;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .stick-label {
+      position: absolute;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      color: rgba(51, 43, 41, 0.62);
+      pointer-events: none;
+    }
+    .stick-label.up { top: 8px; }
+    .stick-label.down { bottom: 8px; }
+    .stick-label.left { left: 10px; }
+    .stick-label.right { right: 10px; }
+
+    #stick-knob {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #fff8eb, #f3c474);
+      border: 2.5px solid #fff;
+      box-shadow: 0 6px 14px rgba(55, 34, 18, 0.26);
+      pointer-events: none;
+      transform: translate(0px, 0px);
+      transition: background 0.1s ease;
+    }
+
+    #stick-base.active #stick-knob {
+      background: radial-gradient(circle at 35% 35%, #ffe6c2, #ee6055);
+    }
+
+    /* Right Touch Actions & Pedals */
+    .touch-zone-right {
+      position: fixed;
+      bottom: calc(20px + var(--safe-bottom));
+      right: calc(16px + var(--safe-right));
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .touch-actions-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .touch-pedals-row {
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+    }
+
+    .t-btn {
+      background: rgba(255, 248, 236, 0.78);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border: 2px solid rgba(255, 255, 255, 0.8);
+      box-shadow: 0 8px 20px rgba(60, 35, 18, 0.18);
+      color: var(--ink);
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      touch-action: none;
+      transition: transform 0.08s ease, background 0.08s ease;
+    }
+
+    .t-btn.pressed {
+      transform: scale(0.92);
+      background: rgba(238, 96, 85, 0.92);
+      color: #fff;
+      border-color: #fff;
+    }
+
+    .t-mini {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      font-size: 10px;
+      line-height: 1.05;
+      gap: 1px;
+    }
+
+    .t-mini.active {
+      background: rgba(47, 181, 184, 0.92);
+      color: #fff;
+    }
+
+    .t-pedal-glide {
+      width: 66px;
+      height: 66px;
+      border-radius: 20px;
+      font-size: 12px;
+    }
+
+    .t-pedal-boost {
+      width: 76px;
+      height: 86px;
+      border-radius: 22px;
+      font-size: 13px;
+      background: rgba(244, 185, 66, 0.88);
+    }
+
+    .t-pedal-boost.pressed {
+      background: rgba(238, 96, 85, 0.96);
+    }
+
+    /* Fallback Overlay */
+    #fallback-overlay {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(180deg, #3f82c4 0%, #f5a47e 60%, #ffb870 100%);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      z-index: 100;
+    }
+
+    #fallback-card {
+      background: rgba(255, 249, 240, 0.95);
+      border-radius: 22px;
+      padding: 24px;
+      max-width: 400px;
+      text-align: center;
+      box-shadow: 0 18px 42px rgba(45, 25, 10, 0.22);
+    }
+
+    @media (max-width: 640px) {
+      .pill { font-size: 12px; padding: 5px 10px; }
+      #stick-base { width: 126px; height: 126px; }
+      #stick-knob { width: 50px; height: 50px; }
+      .t-pedal-boost { width: 68px; height: 78px; }
+      .t-pedal-glide { width: 60px; height: 60px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Top HUD -->
+  <div id="hud-top">
+    <div class="hud-group">
+      <div class="pill" id="rings-pill">
+        <span class="ring-dot"></span>
+        <span>Sky Rings: <span id="ring-count">0</span> / 8</span>
+      </div>
+      <div class="pill" id="compass-pill" title="Direction & altitude to nearest unlit Sky Ring">
+        <span id="compass-arrow">▲</span>
+        <span id="compass-dist">--m</span>
+        <span id="compass-alt"></span>
+      </div>
+    </div>
+
+    <div class="hud-group">
+      <div class="pill" id="mp-panel">
+        <span id="mp-status-dot"></span>
+        <span id="mp-label">Solo</span>
+        <span id="mp-controls-idle" style="display:inline-flex;align-items:center;gap:5px;">
+          <button class="mp-btn accent" id="btn-host">Host</button>
+          <input
+            id="room-code-input"
+            type="tel"
+            inputmode="numeric"
+            pattern="[0-9]*"
+            maxlength="4"
+            placeholder="0000"
+            autocomplete="off"
+            aria-label="4-Digit Numeric Room Code"
+          />
+          <button class="mp-btn secondary" id="btn-join">Join</button>
+        </span>
+        <span id="mp-controls-active" style="display:none;align-items:center;gap:6px;">
+          <span id="room-code-badge" title="Tap to copy 4-digit room code">0000</span>
+          <span id="player-count-badge">1/4</span>
+          <button class="mp-btn" id="btn-leave">Leave</button>
+        </span>
+      </div>
+
+      <button class="icon-btn" id="btn-audio" title="Toggle Sound">🔊</button>
+      <button class="icon-btn" id="btn-touch-toggle" title="Toggle Touch Controls">🎮</button>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast"></div>
+
+  <!-- Airspeed / Altitude / Status Pill -->
+  <div class="pill" id="flight-pill">
+    <span>SPD <strong id="speed-val">62</strong></span>
+    <span style="opacity:0.35;">|</span>
+    <span>ALT <strong id="alt-val">28</strong>m</span>
+    <span id="draft-badge" style="display:none;color:#d98b16;">• DRAFT</span>
+    <span id="smoke-badge" style="display:none;color:#ee6055;">• SMOKE</span>
+  </div>
+
+  <!-- Desktop Hints -->
+  <div id="pc-hints">
+    <kbd>W/S</kbd> Climb/Dive &nbsp;•&nbsp;
+    <kbd>A/D</kbd> Bank/Turn &nbsp;•&nbsp;
+    <kbd>Shift</kbd> Boost &nbsp;•&nbsp;
+    <kbd>Space</kbd> Glide &nbsp;•&nbsp;
+    <kbd>F</kbd> Smoke &nbsp;•&nbsp;
+    <kbd>H</kbd> Chime &nbsp;•&nbsp;
+    <kbd>L</kbd> Sunset/Lights &nbsp;•&nbsp;
+    <kbd>C</kbd> Cam
+  </div>
+
+  <!-- Mobile Touch Controls -->
+  <div id="touch-controls">
+    <div id="stick-base" aria-label="Flight Thumbstick">
+      <span class="stick-label up">CLIMB</span>
+      <span class="stick-label down">DIVE</span>
+      <span class="stick-label left">L</span>
+      <span class="stick-label right">R</span>
+      <div id="stick-knob"></div>
+    </div>
+
+    <div class="touch-zone-right">
+      <div class="touch-actions-row">
+        <button class="t-btn t-mini" id="t-smoke" aria-label="Smoke Trail">☁️<span>SMK</span></button>
+        <button class="t-btn t-mini" id="t-chime" aria-label="Sky Chime">🔔<span>WAV</span></button>
+        <button class="t-btn t-mini" id="t-lights" aria-label="Sunset and Lights">🌅<span>SUN</span></button>
+        <button class="t-btn t-mini" id="t-cam" aria-label="Camera">📷<span>CAM</span></button>
+      </div>
+      <div class="touch-pedals-row">
+        <button class="t-btn t-pedal-glide" id="t-glide" aria-label="Slow Glide">GLIDE</button>
+        <button class="t-btn t-pedal-boost" id="t-boost" aria-label="Boost">BOOST</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Offline Three.js Fallback -->
+  <div id="fallback-overlay">
+    <div id="fallback-card">
+      <h2 style="margin:0 0 10px;">Three.js Could Not Load</h2>
+      <p style="margin:0;line-height:1.5;font-size:14px;">
+        Connect to the internet once so your browser can load and cache Three.js, then reload to soar over Goldenwing Archipelago.
+      </p>
+    </div>
+  </div>
+
+  <!-- UMD Global Libraries (Local file:// Safe) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+
+  <script>
+  (function () {
+    "use strict";
+
+    if (typeof THREE === "undefined") {
+      document.getElementById("fallback-overlay").style.display = "flex";
+      return;
+    }
+
+    /* =========================================================================
+       1. CONFIG & GOLDEN-HOUR PALETTE
+       ========================================================================= */
+    const CONFIG = {
+      WORLD_SIZE: 660,
+      PLAYABLE_RADIUS: 295,
+      TERRAIN_SEGMENTS: 132,
+      WATER_LEVEL: -1.8,
+      MIN_ALT_CLEARANCE: 4.2,
+      MAX_ALTITUDE: 118,
+      RING_TRIGGER_DIST: 8.6,
+      DRAFT_RANGE: 22,
+      NETWORK_HZ: 18,
+      ROOM_PREFIX: "goldenwing-air-v1-",
+      MAX_PLAYERS: 4,
+      CRUISE_SPEED: 20.5,
+      BOOST_SPEED: 31.5,
+      GLIDE_SPEED: 12.8,
+      LIVERIES: [
+        { name: "Coral",    body: 0xee6055, wing: 0xfff6e5, stripe: 0xf4b942, smoke: 0xff8a7d },
+        { name: "Teal",     body: 0x2fb5b8, wing: 0xfff6e5, stripe: 0xee6055, smoke: 0x73e3e6 },
+        { name: "Marigold", body: 0xf4b942, wing: 0xffffff, stripe: 0x2fb5b8, smoke: 0xffe07d },
+        { name: "Mint",     body: 0x59c38e, wing: 0xfff6e5, stripe: 0xf4b942, smoke: 0x9cf0c5 }
+      ],
+      MOODS: {
+        golden: {
+          skyTop: new THREE.Color(0x3f82c4),
+          skyMid: new THREE.Color(0xf5a47e),
+          skyHorizon: new THREE.Color(0xffb870),
+          fog: new THREE.Color(0xf6be8a),
+          fogDensity: 0.0026,
+          sunColor: new THREE.Color(0xffdfa0),
+          sunIntensity: 1.48,
+          hemiSky: new THREE.Color(0x8fd0f5),
+          hemiGround: new THREE.Color(0x8c6244),
+          hemiIntensity: 0.86,
+          sunDir: new THREE.Vector3(0.72, 0.36, 0.59).normalize()
+        },
+        twilight: {
+          skyTop: new THREE.Color(0x212c59),
+          skyMid: new THREE.Color(0xa64d6d),
+          skyHorizon: new THREE.Color(0xf5844e),
+          fog: new THREE.Color(0x8c5664),
+          fogDensity: 0.0033,
+          sunColor: new THREE.Color(0xff9b54),
+          sunIntensity: 0.78,
+          hemiSky: new THREE.Color(0x636aa8),
+          hemiGround: new THREE.Color(0x452d36),
+          hemiIntensity: 0.58,
+          sunDir: new THREE.Vector3(0.78, 0.14, 0.61).normalize()
+        }
+      },
+      // 8 Scenic Sky Rings over islands, peaks, coves, and coastal arches
+      SKY_RINGS: [
+        { x:    0, z:  -72, altOffset: 16, rotY:  0.0,  name: "Sunbeam Meadow" },
+        { x:  112, z: -116, altOffset: 17, rotY:  0.8,  name: "Apricot Peak" },
+        { x:  178, z:   18, altOffset: 15, rotY:  1.5,  name: "Turquoise Cove" },
+        { x:  118, z:  146, altOffset: 16, rotY:  2.3,  name: "Terracotta Cliffs" },
+        { x:  -18, z:  168, altOffset: 18, rotY:  3.0,  name: "Marigold Island" },
+        { x: -148, z:  112, altOffset: 17, rotY:  3.9,  name: "Amber Harbor" },
+        { x: -178, z:  -36, altOffset: 18, rotY:  4.6,  name: "Emerald Ridge" },
+        { x:  -96, z: -158, altOffset: 19, rotY:  5.4,  name: "Golden Spire" }
+      ],
+      COASTAL_ARCHES: [
+        { x:  148, z:  -34, rotY: 0.55, scale: 1.25 },
+        { x: -136, z:   42, rotY: -0.7, scale: 1.15 },
+        { x:   44, z:  152, rotY: 1.35, scale: 1.2 }
+      ]
+    };
+
+    const UI = {
+      ringCount: document.getElementById("ring-count"),
+      compassArrow: document.getElementById("compass-arrow"),
+      compassDist: document.getElementById("compass-dist"),
+      compassAlt: document.getElementById("compass-alt"),
+      toast: document.getElementById("toast"),
+      speedVal: document.getElementById("speed-val"),
+      altVal: document.getElementById("alt-val"),
+      draftBadge: document.getElementById("draft-badge"),
+      smokeBadge: document.getElementById("smoke-badge"),
+      mpDot: document.getElementById("mp-status-dot"),
+      mpLabel: document.getElementById("mp-label"),
+      mpIdle: document.getElementById("mp-controls-idle"),
+      mpActive: document.getElementById("mp-controls-active"),
+      roomInput: document.getElementById("room-code-input"),
+      roomBadge: document.getElementById("room-code-badge"),
+      playerBadge: document.getElementById("player-count-badge"),
+      btnHost: document.getElementById("btn-host"),
+      btnJoin: document.getElementById("btn-join"),
+      btnLeave: document.getElementById("btn-leave"),
+      btnAudio: document.getElementById("btn-audio"),
+      btnTouchToggle: document.getElementById("btn-touch-toggle")
+    };
+
+    let toastTimer = null;
+    function showToast(msg, duration) {
+      UI.toast.textContent = msg;
+      UI.toast.classList.add("show");
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () {
+        UI.toast.classList.remove("show");
+      }, duration || 2800);
+    }
+
+    /* =========================================================================
+       2. NOISE & TERRAIN SYSTEM
+       ========================================================================= */
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function hash2D(ix, iz) {
+      const n = Math.sin(ix * 127.1 + iz * 311.7) * 43758.5453123;
+      return n - Math.floor(n);
+    }
+
+    function valueNoise2D(x, z) {
+      const ix = Math.floor(x);
+      const iz = Math.floor(z);
+      const fx = x - ix;
+      const fz = z - iz;
+      const ux = fx * fx * (3.0 - 2.0 * fx);
+      const uz = fz * fz * (3.0 - 2.0 * fz);
+      const a = hash2D(ix, iz);
+      const b = hash2D(ix + 1, iz);
+      const c = hash2D(ix, iz + 1);
+      const d = hash2D(ix + 1, iz + 1);
+      return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz;
+    }
+
+    function fbm2D(x, z) {
+      let v = 0;
+      let amp = 0.52;
+      let freq = 1.0;
+      for (let i = 0; i < 4; i++) {
+        v += amp * (valueNoise2D(x * freq, z * freq) * 2.0 - 1.0);
+        freq *= 2.02;
+        amp *= 0.48;
+      }
+      return v;
+    }
+
+    function smoothstep(edge0, edge1, x) {
+      const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+      return t * t * (3 - 2 * t);
+    }
+
+    // Scenic Valley & Archipelago Heightfield
+    function getTerrainHeight(x, z) {
+      const r = Math.hypot(x, z);
+
+      // Base rolling hills & islands
+      let h = fbm2D(x * 0.0062 + 8.4, z * 0.0062 - 5.2) * 26.0;
+      h += Math.sin(x * 0.011) * Math.cos(z * 0.012) * 6.8;
+      h += valueNoise2D(x * 0.024, z * 0.024) * 3.2;
+
+      // Central sunlit meadow island + outer archipelago ring
+      const mainIsland = (1.0 - smoothstep(38, 128, r)) * 12.5;
+      const outerAtoll = Math.exp(-Math.pow((r - 175) / 56, 2)) * 14.0 * (0.45 + 0.55 * Math.sin(Math.atan2(z, x) * 3.0 + 0.8));
+      h += mainIsland + outerAtoll;
+
+      // Sparkling turquoise coves & sea channel between center island and archipelago
+      const channel = Math.exp(-Math.pow((r - 118) / 28, 2)) * 13.5;
+      h -= channel;
+
+      // Extra sandy turquoise cove on the east side
+      const eastCove = 1.0 - smoothstep(14, 58, Math.hypot(x - 165, z - 16));
+      h -= eastCove * 11.0;
+
+      // Gentle valley basin right near spawn so takeoff view is sweeping
+      const spawnMeadow = 1.0 - smoothstep(18, 56, Math.hypot(x, z - 18));
+      h = h * (1.0 - spawnMeadow * 0.52) + 4.5 * (spawnMeadow * 0.52);
+
+      // Outer sea shelf drops beneath water
+      if (r > 238) {
+        h -= smoothstep(238, 320, r) * 18.0;
+      }
+
+      return h;
+    }
+
+    // Vibrant Golden-Hour Palette for Terrain Facets
+    function getTerrainColor(x, z, y, normalY) {
+      const c = new THREE.Color();
+      const patch = valueNoise2D(x * 0.026 + 3.1, z * 0.026 - 4.7);
+      const micro = (valueNoise2D(x * 0.06, z * 0.06) - 0.5) * 0.08;
+
+      if (y < CONFIG.WATER_LEVEL + 0.9) {
+        // Warm golden sandy coves & shoals
+        c.setRGB(0.95 + micro * 0.3, 0.83 + micro * 0.25, 0.55);
+      } else if (normalY < 0.77) {
+        // Vibrant terracotta / sunlit ochre cliffs
+        const cliffMix = smoothstep(0.35, 0.72, patch);
+        c.setRGB(
+          0.81 + cliffMix * 0.11 + micro * 0.3,
+          0.49 + cliffMix * 0.12 + micro * 0.25,
+          0.34 + cliffMix * 0.05
+        );
+      } else if (y > 22.0) {
+        // Warm sunlit alpine amber-gold & limestone crest
+        c.setRGB(0.86 + micro * 0.3, 0.76 + micro * 0.25, 0.45);
+      } else if (y > 10.5) {
+        // Sunlit golden meadow grass & warm chartreuse hills
+        const gold = smoothstep(0.32, 0.74, patch);
+        c.setRGB(
+          0.52 + gold * 0.36 + micro * 0.3,
+          0.77 + gold * 0.03 + micro * 0.25,
+          0.31 - gold * 0.06
+        );
+      } else {
+        // Lush emerald & vibrant meadow valleys
+        const lush = smoothstep(0.25, 0.78, patch);
+        c.setRGB(
+          0.31 + lush * 0.25 + micro * 0.25,
+          0.73 + lush * 0.08 + micro * 0.25,
+          0.36 - lush * 0.04
+        );
+      }
+      return c;
+    }
+
+    /* =========================================================================
+       3. PROCEDURAL AUDIO ENGINE
+       ========================================================================= */
+    const AudioEngine = (function () {
+      let ctx = null;
+      let masterGain = null;
+      let propOsc1 = null;
+      let propOsc2 = null;
+      let flutterOsc = null;
+      let flutterGain = null;
+      let propFilter = null;
+      let propGain = null;
+      let windGain = null;
+      let unlocked = false;
+      let muted = false;
+
+      function init() {
+        if (unlocked) {
+          if (ctx && ctx.state === "suspended") ctx.resume();
+          return;
+        }
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        try {
+          ctx = new AudioCtx();
+          masterGain = ctx.createGain();
+          masterGain.gain.value = muted ? 0 : 0.4;
+          masterGain.connect(ctx.destination);
+
+          // Soft warm low-pass filtered propeller hum with subtle blade flutter
+          propOsc1 = ctx.createOscillator();
+          propOsc2 = ctx.createOscillator();
+          propFilter = ctx.createBiquadFilter();
+          propGain = ctx.createGain();
+
+          propOsc1.type = "triangle";
+          propOsc2.type = "sawtooth";
+          propOsc1.frequency.value = 68;
+          propOsc2.frequency.value = 136;
+
+          const subMix = ctx.createGain();
+          subMix.gain.value = 0.2;
+
+          propFilter.type = "lowpass";
+          propFilter.frequency.value = 210;
+          propFilter.Q.value = 1.2;
+
+          propGain.gain.value = 0.075;
+
+          // Subtle amplitude flutter from spinning propeller blades
+          flutterOsc = ctx.createOscillator();
+          flutterGain = ctx.createGain();
+          flutterOsc.type = "sine";
+          flutterOsc.frequency.value = 16;
+          flutterGain.gain.value = 0.015;
+          flutterOsc.connect(flutterGain);
+          flutterGain.connect(propGain.gain);
+
+          propOsc1.connect(propFilter);
+          propOsc2.connect(subMix);
+          subMix.connect(propFilter);
+          propFilter.connect(propGain);
+          propGain.connect(masterGain);
+
+          propOsc1.start();
+          propOsc2.start();
+          flutterOsc.start();
+
+          // Airy high-altitude breeze
+          const bufLen = ctx.sampleRate * 2;
+          const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < bufLen; i++) data[i] = Math.random() * 2 - 1;
+
+          const windSrc = ctx.createBufferSource();
+          windSrc.buffer = buf;
+          windSrc.loop = true;
+
+          const windFilter = ctx.createBiquadFilter();
+          windFilter.type = "bandpass";
+          windFilter.frequency.value = 460;
+          windFilter.Q.value = 0.65;
+
+          windGain = ctx.createGain();
+          windGain.gain.value = 0.025;
+
+          windSrc.connect(windFilter);
+          windFilter.connect(windGain);
+          windGain.connect(masterGain);
+          windSrc.start();
+
+          unlocked = true;
+        } catch (e) {
+          unlocked = false;
+        }
+      }
+
+      function updateFlightAudio(speed, altitude, isBoosting, isGliding) {
+        if (!unlocked || !ctx || muted) return;
+        const now = ctx.currentTime;
+        const spNorm = Math.max(0, Math.min(1, (speed - 10) / 24));
+        const baseFreq = 58 + spNorm * 46 + (isBoosting ? 12 : 0) - (isGliding ? 10 : 0);
+
+        propOsc1.frequency.setTargetAtTime(baseFreq, now, 0.09);
+        propOsc2.frequency.setTargetAtTime(baseFreq * 2.0, now, 0.09);
+        flutterOsc.frequency.setTargetAtTime(14 + spNorm * 14, now, 0.1);
+        propFilter.frequency.setTargetAtTime(170 + spNorm * 220 + (isBoosting ? 70 : 0), now, 0.1);
+        propGain.gain.setTargetAtTime(isGliding ? 0.045 : (0.072 + spNorm * 0.045), now, 0.12);
+
+        const altNorm = Math.max(0, Math.min(1, altitude / 85));
+        windGain.gain.setTargetAtTime(0.022 + altNorm * 0.045 + spNorm * 0.025, now, 0.18);
+      }
+
+      function playSkyChime(pitchMult) {
+        init();
+        if (!unlocked || !ctx || muted) return;
+        const now = ctx.currentTime;
+        const m = pitchMult || 1.0;
+        const notes = [523.25 * m, 659.25 * m];
+        notes.forEach(function (f, i) {
+          const t = now + i * 0.11;
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(f, t);
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.linearRampToValueAtTime(0.18, t + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.48);
+          osc.connect(g);
+          g.connect(masterGain);
+          osc.start(t);
+          osc.stop(t + 0.5);
+        });
+      }
+
+      function playRingHarp() {
+        init();
+        if (!unlocked || !ctx || muted) return;
+        const now = ctx.currentTime;
+        const notes = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+        notes.forEach(function (f, idx) {
+          const t = now + idx * 0.075;
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(f, t);
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.linearRampToValueAtTime(0.16, t + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 1.15);
+          osc.connect(g);
+          g.connect(masterGain);
+          osc.start(t);
+          osc.stop(t + 1.2);
+        });
+      }
+
+      function playSoftGust() {
+        init();
+        if (!unlocked || !ctx || muted) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(340, now + 0.25);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.09, now + 0.05);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+        osc.connect(g);
+        g.connect(masterGain);
+        osc.start(now);
+        osc.stop(now + 0.38);
+      }
+
+      function toggleMute() {
+        init();
+        muted = !muted;
+        if (masterGain && ctx) {
+          masterGain.gain.setTargetAtTime(muted ? 0 : 0.4, ctx.currentTime, 0.05);
+        }
+        UI.btnAudio.textContent = muted ? "🔇" : "🔊";
+      }
+
+      return { init, updateFlightAudio, playSkyChime, playRingHarp, playSoftGust, toggleMute };
+    })();
+
+    /* =========================================================================
+       4. WORLD, SKY DOME & INSTANCED PROPS BUILDER
+       ========================================================================= */
+    const canvas = document.getElementById("game-canvas");
+    const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(CONFIG.MOODS.golden.fog.getHex(), CONFIG.MOODS.golden.fogDensity);
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.5, 820);
+
+    // Rich Golden-Hour Lighting
+    const hemiLight = new THREE.HemisphereLight(
+      CONFIG.MOODS.golden.hemiSky.getHex(),
+      CONFIG.MOODS.golden.hemiGround.getHex(),
+      CONFIG.MOODS.golden.hemiIntensity
+    );
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(CONFIG.MOODS.golden.sunColor.getHex(), CONFIG.MOODS.golden.sunIntensity);
+    sunLight.position.copy(CONFIG.MOODS.golden.sunDir).multiplyScalar(140);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 1024;
+    sunLight.shadow.mapSize.height = 1024;
+    sunLight.shadow.camera.near = 15;
+    sunLight.shadow.camera.far = 320;
+    const shadowBound = 62;
+    sunLight.shadow.camera.left = -shadowBound;
+    sunLight.shadow.camera.right = shadowBound;
+    sunLight.shadow.camera.top = shadowBound;
+    sunLight.shadow.camera.bottom = -shadowBound;
+    sunLight.shadow.bias = -0.0007;
+    scene.add(sunLight);
+    scene.add(sunLight.target);
+
+    // Custom Golden-Hour Gradient Sky Dome with Radiant Sun Disc & Halo
+    const skyUniforms = {
+      uTopColor: { value: CONFIG.MOODS.golden.skyTop.clone() },
+      uMidColor: { value: CONFIG.MOODS.golden.skyMid.clone() },
+      uHorizonColor: { value: CONFIG.MOODS.golden.skyHorizon.clone() },
+      uSunDir: { value: CONFIG.MOODS.golden.sunDir.clone() }
+    };
+    const skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      uniforms: skyUniforms,
+      vertexShader: [
+        "varying vec3 vDir;",
+        "void main() {",
+        "  vDir = normalize(position);",
+        "  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);",
+        "}"
+      ].join("\n"),
+      fragmentShader: [
+        "uniform vec3 uTopColor;",
+        "uniform vec3 uMidColor;",
+        "uniform vec3 uHorizonColor;",
+        "uniform vec3 uSunDir;",
+        "varying vec3 vDir;",
+        "void main() {",
+        "  vec3 dir = normalize(vDir);",
+        "  float h = clamp(dir.y, 0.0, 1.0);",
+        "  vec3 col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.22, h));",
+        "  col = mix(col, uTopColor, smoothstep(0.16, 0.76, h));",
+        "  float sunAmt = max(dot(dir, normalize(uSunDir)), 0.0);",
+        "  col += vec3(1.0, 0.82, 0.45) * pow(sunAmt, 8.0) * 0.34;",
+        "  col += vec3(1.0, 0.90, 0.62) * pow(sunAmt, 42.0) * 0.55;",
+        "  col += vec3(1.0, 0.97, 0.86) * smoothstep(0.9965, 0.9988, sunAmt) * 0.95;",
+        "  gl_FragColor = vec4(col, 1.0);",
+        "}"
+      ].join("\n")
+    });
+    const skyDome = new THREE.Mesh(new THREE.SphereGeometry(720, 24, 16), skyMat);
+    scene.add(skyDome);
+
+    // Build Flat-Shaded Vertex-Colored Terrain & Turquoise Sea
+    function buildTerrain() {
+      let geo = new THREE.PlaneGeometry(
+        CONFIG.WORLD_SIZE,
+        CONFIG.WORLD_SIZE,
+        CONFIG.TERRAIN_SEGMENTS,
+        CONFIG.TERRAIN_SEGMENTS
+      );
+      geo.rotateX(-Math.PI / 2);
+
+      const posAttr = geo.attributes.position;
+      for (let i = 0; i < posAttr.count; i++) {
+        const x = posAttr.getX(i);
+        const z = posAttr.getZ(i);
+        posAttr.setY(i, getTerrainHeight(x, z));
+      }
+
+      geo = geo.toNonIndexed();
+      geo.computeVertexNormals();
+
+      const pos = geo.attributes.position;
+      const norm = geo.attributes.normal;
+      const colors = new Float32Array(pos.count * 3);
+
+      for (let i = 0; i < pos.count; i += 3) {
+        const cx = (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3;
+        const cy = (pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3;
+        const cz = (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3;
+        const col = getTerrainColor(cx, cz, cy, norm.getY(i));
+        for (let k = 0; k < 3; k++) {
+          const idx = (i + k) * 3;
+          colors[idx] = col.r;
+          colors[idx + 1] = col.g;
+          colors[idx + 2] = col.b;
+        }
+      }
+
+      geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+
+      const terrainMat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.9,
+        metalness: 0.02,
+        flatShading: true
+      });
+      const terrainMesh = new THREE.Mesh(geo, terrainMat);
+      terrainMesh.receiveShadow = true;
+      scene.add(terrainMesh);
+
+      // Sparkling Turquoise Sea / Lake Basin
+      const waterGeo = new THREE.PlaneGeometry(CONFIG.WORLD_SIZE * 1.4, CONFIG.WORLD_SIZE * 1.4, 38, 38);
+      waterGeo.rotateX(-Math.PI / 2);
+      const waterMat = new THREE.MeshStandardMaterial({
+        color: 0x3ec2c8,
+        roughness: 0.2,
+        metalness: 0.14,
+        transparent: true,
+        opacity: 0.86,
+        flatShading: true
+      });
+      const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+      waterMesh.position.y = CONFIG.WATER_LEVEL;
+      waterMesh.receiveShadow = true;
+      scene.add(waterMesh);
+
+      return { terrainMesh, waterMesh };
+    }
+    const worldSurfaces = buildTerrain();
+
+    // Instanced Props (Trees, Boulders, Cottages, Arches, Clouds, Hot Air Balloons)
+    const cloudInstances = [];
+    let cloudMesh = null;
+    const balloonInstances = [];
+    let balloonEnvelopeMesh = null;
+    let balloonBasketMesh = null;
+
+    function buildInstancedWorld() {
+      const rand = mulberry32(998877);
+      const dummy = new THREE.Object3D();
+      const color = new THREE.Color();
+
+      const pines = [];
+      const broads = [];
+      const rocks = [];
+      const cottages = [];
+
+      // Scatter Trees
+      for (let i = 0; i < 950; i++) {
+        const x = (rand() - 0.5) * 520;
+        const z = (rand() - 0.5) * 520;
+        if (Math.hypot(x, z) > 250) continue;
+        const y = getTerrainHeight(x, z);
+        if (y < CONFIG.WATER_LEVEL + 1.3 || y > 24.5) continue;
+
+        const scale = 0.85 + rand() * 0.85;
+        if (y > 9.0 || rand() < 0.56) {
+          if (pines.length < 280) pines.push({ x, y, z, scale, rot: rand() * Math.PI * 2 });
+        } else {
+          if (broads.length < 180) broads.push({ x, y, z, scale, rot: rand() * Math.PI * 2 });
+        }
+      }
+
+      // Scatter Boulders
+      for (let i = 0; i < 320 && rocks.length < 140; i++) {
+        const x = (rand() - 0.5) * 520;
+        const z = (rand() - 0.5) * 520;
+        if (Math.hypot(x, z) > 255) continue;
+        const y = getTerrainHeight(x, z);
+        if (y < CONFIG.WATER_LEVEL - 0.4) continue;
+        rocks.push({
+          x, y, z,
+          sx: 1.0 + rand() * 2.2,
+          sy: 0.7 + rand() * 1.5,
+          sz: 1.0 + rand() * 2.2,
+          rx: rand() * Math.PI,
+          ry: rand() * Math.PI
+        });
+      }
+
+      // Scatter Cozy Valley Cottages on gentle meadow slopes
+      for (let i = 0; i < 240 && cottages.length < 28; i++) {
+        const x = (rand() - 0.5) * 380;
+        const z = (rand() - 0.5) * 380;
+        const y = getTerrainHeight(x, z);
+        if (y < CONFIG.WATER_LEVEL + 2.0 || y > 13.5) continue;
+        // Check slope flatness
+        const s1 = Math.abs(getTerrainHeight(x + 2.5, z) - y);
+        const s2 = Math.abs(getTerrainHeight(x, z + 2.5) - y);
+        if (s1 > 0.9 || s2 > 0.9) continue;
+        cottages.push({ x, y, z, rot: rand() * Math.PI * 2, s: 0.9 + rand() * 0.35 });
+      }
+
+      // 1. Pine Trees (3 draw calls)
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x7c5338, roughness: 0.92, flatShading: true });
+      const foliageMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.84, flatShading: true });
+
+      const pineTrunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.24, 0.38, 2.0, 5), trunkMat, pines.length);
+      const pineLow = new THREE.InstancedMesh(new THREE.ConeGeometry(2.0, 4.2, 6), foliageMat, pines.length);
+      const pineTop = new THREE.InstancedMesh(new THREE.ConeGeometry(1.4, 3.2, 6), foliageMat, pines.length);
+      pineLow.castShadow = pineTop.castShadow = true;
+      pineLow.receiveShadow = pineTop.receiveShadow = true;
+
+      const pineCols = [0x2f855a, 0x3b9c64, 0x2a7357, 0x52a85b];
+      pines.forEach(function (p, i) {
+        dummy.position.set(p.x, p.y + 0.9 * p.scale, p.z);
+        dummy.rotation.set(0, p.rot, 0);
+        dummy.scale.setScalar(p.scale);
+        dummy.updateMatrix();
+        pineTrunks.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(p.x, p.y + 3.4 * p.scale, p.z);
+        dummy.updateMatrix();
+        pineLow.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(p.x, p.y + 5.7 * p.scale, p.z);
+        dummy.rotation.y = p.rot + 0.45;
+        dummy.updateMatrix();
+        pineTop.setMatrixAt(i, dummy.matrix);
+
+        color.setHex(pineCols[i % pineCols.length]);
+        pineLow.setColorAt(i, color);
+        color.offsetHSL(0.015, 0.04, 0.06);
+        pineTop.setColorAt(i, color);
+      });
+      pineTrunks.instanceMatrix.needsUpdate = true;
+      pineLow.instanceMatrix.needsUpdate = true;
+      pineTop.instanceMatrix.needsUpdate = true;
+      if (pineLow.instanceColor) pineLow.instanceColor.needsUpdate = true;
+      if (pineTop.instanceColor) pineTop.instanceColor.needsUpdate = true;
+      scene.add(pineTrunks, pineLow, pineTop);
+
+      // 2. Vibrant Coral / Amber / Marigold / Sage Broadleaf Trees (2 draw calls)
+      const broadTrunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.24, 0.38, 2.3, 5), trunkMat, broads.length);
+      const broadCrowns = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(2.15, 0), foliageMat, broads.length);
+      broadCrowns.castShadow = true;
+      broadCrowns.receiveShadow = true;
+
+      const broadCols = [0xf27d52, 0xf5a638, 0xf2cb46, 0x73bd59, 0xe8615a, 0x99c953];
+      broads.forEach(function (p, i) {
+        dummy.position.set(p.x, p.y + 1.0 * p.scale, p.z);
+        dummy.rotation.set(0, p.rot, 0);
+        dummy.scale.setScalar(p.scale);
+        dummy.updateMatrix();
+        broadTrunks.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(p.x, p.y + 3.6 * p.scale, p.z);
+        dummy.scale.set(p.scale * 1.12, p.scale * 0.92, p.scale * 1.05);
+        dummy.rotation.set(0.2, p.rot, 0.12);
+        dummy.updateMatrix();
+        broadCrowns.setMatrixAt(i, dummy.matrix);
+
+        color.setHex(broadCols[i % broadCols.length]);
+        broadCrowns.setColorAt(i, color);
+      });
+      broadTrunks.instanceMatrix.needsUpdate = true;
+      broadCrowns.instanceMatrix.needsUpdate = true;
+      if (broadCrowns.instanceColor) broadCrowns.instanceColor.needsUpdate = true;
+      scene.add(broadTrunks, broadCrowns);
+
+      // 3. Boulders (1 draw call)
+      const rockMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true });
+      const rockInst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.0, 0), rockMat, rocks.length);
+      rockInst.receiveShadow = true;
+      const rockCols = [0xb88b68, 0xc7a27c, 0x9e8b7a, 0xd4a472];
+      rocks.forEach(function (r, i) {
+        dummy.position.set(r.x, r.y + r.sy * 0.32, r.z);
+        dummy.rotation.set(r.rx, r.ry, 0);
+        dummy.scale.set(r.sx, r.sy, r.sz);
+        dummy.updateMatrix();
+        rockInst.setMatrixAt(i, dummy.matrix);
+        color.setHex(rockCols[i % rockCols.length]);
+        rockInst.setColorAt(i, color);
+      });
+      rockInst.instanceMatrix.needsUpdate = true;
+      if (rockInst.instanceColor) rockInst.instanceColor.needsUpdate = true;
+      scene.add(rockInst);
+
+      // 4. Cozy Red-Roofed Valley Cottages (2 draw calls)
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0xfff3de, roughness: 0.85, flatShading: true });
+      const roofMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78, flatShading: true });
+      const cottageWalls = new THREE.InstancedMesh(new THREE.BoxGeometry(2.6, 1.8, 3.2), wallMat, cottages.length);
+      const cottageRoofs = new THREE.InstancedMesh(new THREE.ConeGeometry(2.4, 1.6, 4), roofMat, cottages.length);
+      cottageWalls.castShadow = cottageRoofs.castShadow = true;
+      const roofPalette = [0xe05a47, 0xd96b38, 0xc94f4f, 0xe88a3c];
+
+      cottages.forEach(function (c, i) {
+        dummy.position.set(c.x, c.y + 0.8 * c.s, c.z);
+        dummy.rotation.set(0, c.rot, 0);
+        dummy.scale.setScalar(c.s);
+        dummy.updateMatrix();
+        cottageWalls.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(c.x, c.y + 2.4 * c.s, c.z);
+        dummy.rotation.set(0, c.rot + Math.PI / 4, 0);
+        dummy.updateMatrix();
+        cottageRoofs.setMatrixAt(i, dummy.matrix);
+
+        color.setHex(roofPalette[i % roofPalette.length]);
+        cottageRoofs.setColorAt(i, color);
+      });
+      cottageWalls.instanceMatrix.needsUpdate = true;
+      cottageRoofs.instanceMatrix.needsUpdate = true;
+      if (cottageRoofs.instanceColor) cottageRoofs.instanceColor.needsUpdate = true;
+      scene.add(cottageWalls, cottageRoofs);
+
+      // 5. Natural Coastal Rock Arches (1 draw call)
+      const archGeo = new THREE.TorusGeometry(13.5, 3.1, 5, 10, Math.PI);
+      const archMat = new THREE.MeshStandardMaterial({ color: 0xc97b52, roughness: 0.9, flatShading: true });
+      const archInst = new THREE.InstancedMesh(archGeo, archMat, CONFIG.COASTAL_ARCHES.length);
+      archInst.castShadow = true;
+      archInst.receiveShadow = true;
+      CONFIG.COASTAL_ARCHES.forEach(function (a, i) {
+        dummy.position.set(a.x, CONFIG.WATER_LEVEL - 1.2, a.z);
+        dummy.rotation.set(0, a.rotY, 0);
+        dummy.scale.set(a.scale, a.scale * 1.15, a.scale);
+        dummy.updateMatrix();
+        archInst.setMatrixAt(i, dummy.matrix);
+      });
+      archInst.instanceMatrix.needsUpdate = true;
+      scene.add(archInst);
+
+      // 6. Fluffy Golden-Lit Low-Poly Clouds (1 draw call)
+      const cloudMat = new THREE.MeshStandardMaterial({
+        color: 0xfff5e4,
+        roughness: 1.0,
+        flatShading: true,
+        transparent: true,
+        opacity: 0.92
+      });
+      const cloudGroups = 22;
+      cloudMesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(6.2, 0), cloudMat, cloudGroups * 3);
+      for (let g = 0; g < cloudGroups; g++) {
+        const cx = (rand() - 0.5) * 620;
+        const cy = 62 + rand() * 44;
+        const cz = (rand() - 0.5) * 620;
+        const spd = 1.0 + rand() * 1.6;
+        for (let p = 0; p < 3; p++) {
+          cloudInstances.push({
+            x: cx + (p - 1) * 7.2,
+            y: cy + (p === 1 ? 2.1 : 0),
+            z: cz + (p === 1 ? 1.5 : -0.8),
+            sx: p === 1 ? 1.55 : 1.05,
+            sy: p === 1 ? 0.84 : 0.62,
+            sz: 1.0,
+            speed: spd
+          });
+        }
+      }
+      scene.add(cloudMesh);
+
+      // 7. Colorful Low-Poly Hot Air Balloons (2 draw calls)
+      const balloonCount = 7;
+      const envGeo = new THREE.SphereGeometry(4.6, 8, 6);
+      envGeo.scale(1.0, 1.22, 1.0);
+      const envMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72, flatShading: true });
+      const bskMat = new THREE.MeshStandardMaterial({ color: 0x8f5b38, roughness: 0.9, flatShading: true });
+
+      balloonEnvelopeMesh = new THREE.InstancedMesh(envGeo, envMat, balloonCount);
+      balloonBasketMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 1.3, 1.5), bskMat, balloonCount);
+
+      const balloonCols = [0xee6055, 0xf4b942, 0x2fb5b8, 0xff8a5b, 0x9b6fd6, 0x59c38e, 0xf26ca7];
+      for (let i = 0; i < balloonCount; i++) {
+        const ang = (i / balloonCount) * Math.PI * 2 + 0.4;
+        const dist = 75 + (i % 3) * 58;
+        const bx = Math.cos(ang) * dist;
+        const bz = Math.sin(ang) * dist;
+        const ground = Math.max(CONFIG.WATER_LEVEL, getTerrainHeight(bx, bz));
+        balloonInstances.push({
+          x: bx,
+          baseY: ground + 28 + (i % 3) * 10,
+          z: bz,
+          phase: i * 1.3,
+          spin: (i % 2 === 0 ? 1 : -1) * 0.22
+        });
+        color.setHex(balloonCols[i % balloonCols.length]);
+        balloonEnvelopeMesh.setColorAt(i, color);
+      }
+      if (balloonEnvelopeMesh.instanceColor) balloonEnvelopeMesh.instanceColor.needsUpdate = true;
+      scene.add(balloonEnvelopeMesh, balloonBasketMesh);
+    }
+    buildInstancedWorld();
+
+    // 8 Golden Sky Rings / Hilltop Wind-Beacons
+    const skyRings = [];
+    const sparklePool = [];
+    const sparkleGeo = new THREE.OctahedronGeometry(0.32, 0);
+
+    function buildSkyRings() {
+      const ringGeo = new THREE.TorusGeometry(6.4, 0.52, 6, 16);
+      const innerGeo = new THREE.CircleGeometry(5.8, 12);
+      const pillarGeo = new THREE.CylinderGeometry(0.9, 2.4, 48, 8, 1, true);
+
+      const unlitRingMat = new THREE.MeshStandardMaterial({
+        color: 0xf7c143,
+        emissive: 0xd9871c,
+        emissiveIntensity: 0.42,
+        roughness: 0.42,
+        metalness: 0.2,
+        flatShading: true
+      });
+      const litRingMat = new THREE.MeshStandardMaterial({
+        color: 0xfff1a8,
+        emissive: 0xffae33,
+        emissiveIntensity: 0.85,
+        roughness: 0.3,
+        metalness: 0.15,
+        flatShading: true
+      });
+
+      CONFIG.SKY_RINGS.forEach(function (cfg, idx) {
+        const groundY = Math.max(CONFIG.WATER_LEVEL, getTerrainHeight(cfg.x, cfg.z));
+        const y = groundY + cfg.altOffset;
+
+        const group = new THREE.Group();
+        group.position.set(cfg.x, y, cfg.z);
+        group.rotation.y = cfg.rotY;
+
+        const torus = new THREE.Mesh(ringGeo, unlitRingMat);
+        group.add(torus);
+
+        const shimmerMat = new THREE.MeshBasicMaterial({
+          color: 0xffe896,
+          transparent: true,
+          opacity: 0.16,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        });
+        const shimmer = new THREE.Mesh(innerGeo, shimmerMat);
+        group.add(shimmer);
+
+        // Warm rising golden light pillar (activated when ring is lit)
+        const pillarMat = new THREE.MeshBasicMaterial({
+          color: 0xffd97d,
+          transparent: true,
+          opacity: 0.24,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        });
+        const pillar = new THREE.Mesh(pillarGeo, pillarMat);
+        pillar.position.y = 14;
+        pillar.visible = false;
+        group.add(pillar);
+
+        scene.add(group);
+        skyRings.push({
+          id: idx,
+          name: cfg.name,
+          x: cfg.x,
+          y: y,
+          z: cfg.z,
+          lit: false,
+          group: group,
+          torus: torus,
+          shimmer: shimmer,
+          pillar: pillar,
+          litRingMat: litRingMat
+        });
+      });
+    }
+    buildSkyRings();
+
+    function spawnSparkleBurst(x, y, z, count, hexColor) {
+      for (let i = 0; i < count; i++) {
+        if (sparklePool.length > 75) break;
+        const mat = new THREE.MeshBasicMaterial({
+          color: hexColor || 0xffe484,
+          transparent: true,
+          opacity: 0.95
+        });
+        const m = new THREE.Mesh(sparkleGeo, mat);
+        m.position.set(
+          x + (Math.random() - 0.5) * 4.0,
+          y + (Math.random() - 0.5) * 4.0,
+          z + (Math.random() - 0.5) * 4.0
+        );
+        scene.add(m);
+        sparklePool.push({
+          mesh: m,
+          vx: (Math.random() - 0.5) * 8.5,
+          vy: 1.5 + Math.random() * 6.5,
+          vz: (Math.random() - 0.5) * 8.5,
+          age: 0,
+          maxAge: 1.0 + Math.random() * 0.7
+        });
+      }
+    }
+
+    function setRingLit(index, silent) {
+      const r = skyRings[index];
+      if (!r || r.lit) return false;
+      r.lit = true;
+      r.torus.material = r.litRingMat;
+      r.shimmer.visible = false;
+      r.pillar.visible = true;
+
+      const count = skyRings.filter(function (item) { return item.lit; }).length;
+      UI.ringCount.textContent = count;
+      spawnSparkleBurst(r.x, r.y, r.z, 18, 0xffe27a);
+
+      if (!silent) {
+        AudioEngine.playRingHarp();
+        if (count === skyRings.length) {
+          showToast("All 8 Sky Rings Lit! Golden Skies Celebration!", 4500);
+        } else {
+          showToast("Sky Ring Lit: " + r.name + " (" + count + "/8)");
+        }
+      }
+      return true;
+    }
+
+    /* =========================================================================
+       5. PROPELLER PLANE BUILDER & ARCADE FLIGHT PHYSICS
+       ========================================================================= */
+    const smokePool = [];
+    const smokePuffGeo = new THREE.DodecahedronGeometry(0.42, 0);
+
+    function createPlaneMesh(liveryIndex) {
+      const liv = CONFIG.LIVERIES[liveryIndex % CONFIG.LIVERIES.length];
+      const root = new THREE.Group();
+      const airframe = new THREE.Group();
+      root.add(airframe);
+
+      const bodyMat = new THREE.MeshStandardMaterial({ color: liv.body, roughness: 0.58, metalness: 0.08, flatShading: true });
+      const wingMat = new THREE.MeshStandardMaterial({ color: liv.wing, roughness: 0.65, metalness: 0.05, flatShading: true });
+      const stripeMat = new THREE.MeshStandardMaterial({ color: liv.stripe, roughness: 0.6, flatShading: true });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x363a3e, roughness: 0.85, flatShading: true });
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0x456e85, roughness: 0.22, metalness: 0.35, flatShading: true });
+
+      // Rounded-boxy tapered fuselage (faces +Z)
+      const mainBody = new THREE.Mesh(new THREE.BoxGeometry(1.18, 1.05, 2.55), bodyMat);
+      mainBody.position.set(0, 0, 0.32);
+      mainBody.castShadow = true;
+      airframe.add(mainBody);
+
+      const noseCowling = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.86, 0.68), stripeMat);
+      noseCowling.position.set(0, -0.02, 1.72);
+      noseCowling.castShadow = true;
+      airframe.add(noseCowling);
+
+      const tailCone = new THREE.Mesh(new THREE.ConeGeometry(0.68, 2.35, 4), bodyMat);
+      tailCone.rotation.x = -Math.PI / 2;
+      tailCone.rotation.z = Math.PI / 4;
+      tailCone.position.set(0, 0.06, -2.05);
+      tailCone.castShadow = true;
+      airframe.add(tailCone);
+
+      // Cockpit Canopy with tinted glass
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.58, 1.24), glassMat);
+      canopy.position.set(0, 0.66, 0.26);
+      airframe.add(canopy);
+
+      // High-mounted Wings with retro tips & struts
+      const mainWing = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.16, 1.32), wingMat);
+      mainWing.position.set(0, 0.96, 0.42);
+      mainWing.castShadow = true;
+      airframe.add(mainWing);
+
+      [-3.15, 3.15].forEach(function (wx) {
+        const tip = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.18, 1.34), bodyMat);
+        tip.position.set(wx, 0.96, 0.42);
+        airframe.add(tip);
+      });
+
+      [-1.55, 1.55].forEach(function (sx) {
+        const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.65, 5), darkMat);
+        strut.position.set(sx, 0.32, 0.48);
+        strut.rotation.z = sx > 0 ? -0.62 : 0.62;
+        airframe.add(strut);
+      });
+
+      // Tail Fin + Horizontal Stabilizer
+      const vTail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.25, 0.98), bodyMat);
+      vTail.position.set(0, 0.72, -2.65);
+      vTail.castShadow = true;
+      airframe.add(vTail);
+
+      const hTail = new THREE.Mesh(new THREE.BoxGeometry(2.65, 0.12, 0.72), wingMat);
+      hTail.position.set(0, 0.28, -2.68);
+      hTail.castShadow = true;
+      airframe.add(hTail);
+
+      // Tiny Twin Landing Gear Wheels
+      const wheelGeo = new THREE.CylinderGeometry(0.26, 0.26, 0.18, 8);
+      wheelGeo.rotateZ(Math.PI / 2);
+      [-0.78, 0.78].forEach(function (gx) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.78, 5), darkMat);
+        leg.position.set(gx * 0.72, -0.72, 0.68);
+        leg.rotation.z = gx > 0 ? 0.36 : -0.36;
+        airframe.add(leg);
+
+        const wheel = new THREE.Mesh(wheelGeo, darkMat);
+        wheel.position.set(gx, -1.04, 0.68);
+        airframe.add(wheel);
+      });
+
+      // Front-Mounted Spinning Propeller (Spinner + Twin Blades + Subtle Blur Disc)
+      const propGroup = new THREE.Group();
+      propGroup.position.set(0, -0.02, 2.12);
+
+      const spinner = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.42, 7), wingMat);
+      spinner.rotation.x = Math.PI / 2;
+      spinner.position.z = 0.16;
+      propGroup.add(spinner);
+
+      const blade1 = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.17, 0.05), darkMat);
+      blade1.rotation.z = 0.15;
+      propGroup.add(blade1);
+
+      const bladeTipMat = new THREE.MeshBasicMaterial({ color: 0xf7d154 });
+      [-0.86, 0.86].forEach(function (bx) {
+        const bt = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.06), bladeTipMat);
+        bt.position.x = bx;
+        propGroup.add(bt);
+      });
+
+      const blurDiscMat = new THREE.MeshBasicMaterial({
+        color: 0xfff3d4,
+        transparent: true,
+        opacity: 0.22,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const blurDisc = new THREE.Mesh(new THREE.CircleGeometry(0.94, 14), blurDiscMat);
+      blurDisc.position.z = 0.02;
+      propGroup.add(blurDisc);
+      airframe.add(propGroup);
+
+      // Wingtip Navigation Lights (Port +X = Red, Starboard -X = Green) + Nose Landing Beam
+      const navRed = new THREE.Mesh(new THREE.SphereGeometry(0.13, 6, 6), new THREE.MeshBasicMaterial({ color: 0xff4a4a }));
+      navRed.position.set(3.62, 0.96, 0.56);
+      airframe.add(navRed);
+
+      const navGreen = new THREE.Mesh(new THREE.SphereGeometry(0.13, 6, 6), new THREE.MeshBasicMaterial({ color: 0x4dff88 }));
+      navGreen.position.set(-3.62, 0.96, 0.56);
+      airframe.add(navGreen);
+
+      const noseBeamMat = new THREE.MeshBasicMaterial({
+        color: 0xfff0b8,
+        transparent: true,
+        opacity: 0.22,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const noseBeam = new THREE.Mesh(new THREE.ConeGeometry(1.75, 9.5, 8, 1, true), noseBeamMat);
+      noseBeam.rotation.x = -Math.PI / 2;
+      noseBeam.position.set(0, -0.22, 6.8);
+      noseBeam.visible = false;
+      airframe.add(noseBeam);
+
+      const navPointLight = new THREE.PointLight(0xffe6a0, 0, 22, 1.5);
+      navPointLight.position.set(0, 0.4, 3.2);
+      airframe.add(navPointLight);
+
+      // Playful Chime Sky-Wave Ring
+      const chimeRingMat = new THREE.MeshBasicMaterial({
+        color: 0xfff2a6,
+        transparent: true,
+        opacity: 0,
+        side: THREE.DoubleSide
+      });
+      const chimeRing = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.55, 18), chimeRingMat);
+      chimeRing.rotation.x = Math.PI / 2;
+      root.add(chimeRing);
+
+      return {
+        root: root,
+        airframe: airframe,
+        propGroup: propGroup,
+        blurDiscMat: blurDiscMat,
+        noseBeam: noseBeam,
+        navPointLight: navPointLight,
+        chimeRing: chimeRing,
+        chimeAnim: 0,
+        wiggleAnim: 0,
+        lightsOn: false,
+        smokeColor: liv.smoke
+      };
+    }
+
+    function setPlaneLights(pMesh, on) {
+      pMesh.lightsOn = on;
+      pMesh.noseBeam.visible = on;
+      pMesh.navPointLight.intensity = on ? 1.8 : 0;
+    }
+
+    function triggerChimeEffect(pMesh) {
+      pMesh.chimeAnim = 1.0;
+      pMesh.wiggleAnim = 1.0;
+    }
+
+    function updatePlaneEffects(pMesh, dt) {
+      if (pMesh.chimeAnim > 0) {
+        pMesh.chimeAnim = Math.max(0, pMesh.chimeAnim - dt * 1.35);
+        const p = 1.0 - pMesh.chimeAnim;
+        pMesh.chimeRing.scale.setScalar(1.0 + p * 4.5);
+        pMesh.chimeRing.material.opacity = pMesh.chimeAnim * 0.85;
+      } else {
+        pMesh.chimeRing.material.opacity = 0;
+      }
+
+      if (pMesh.wiggleAnim > 0) {
+        pMesh.wiggleAnim = Math.max(0, pMesh.wiggleAnim - dt * 1.5);
+        pMesh.airframe.rotation.z = Math.sin((1.0 - pMesh.wiggleAnim) * Math.PI * 4.0) * 0.36 * pMesh.wiggleAnim;
+      } else {
+        pMesh.airframe.rotation.z = 0;
+      }
+    }
+
+    function spawnSmokePuff(x, y, z, colorHex, scaleMult) {
+      if (smokePool.length > 90) return;
+      const mat = new THREE.MeshBasicMaterial({
+        color: colorHex,
+        transparent: true,
+        opacity: 0.72
+      });
+      const m = new THREE.Mesh(smokePuffGeo, mat);
+      m.position.set(x, y, z);
+      const s = scaleMult || 1.0;
+      m.scale.setScalar(0.65 * s);
+      scene.add(m);
+      smokePool.push({
+        mesh: m,
+        age: 0,
+        maxAge: 2.1,
+        baseScale: s
+      });
+    }
+
+    // Local Player State
+    const startGround = Math.max(CONFIG.WATER_LEVEL, getTerrainHeight(0, 20));
+    const localPlayer = {
+      slot: 0,
+      mesh: createPlaneMesh(0),
+      pos: new THREE.Vector3(0, startGround + 22, 20),
+      yaw: Math.PI, // Facing north toward Sunbeam Meadow Ring
+      pitch: 0,     // Positive = nose up (climb)
+      roll: 0,      // Negative = bank left, Positive = bank right
+      speed: CONFIG.CRUISE_SPEED,
+      propSpeed: 28,
+      smoke: false,
+      lights: false,
+      chimeSeq: 0,
+      smokeTimer: 0,
+      gustCooldown: 0,
+      drafting: false
+    };
+    scene.add(localPlayer.mesh.root);
+
+    function rebuildLocalLivery(slotIndex) {
+      localPlayer.slot = slotIndex % CONFIG.LIVERIES.length;
+      const oldLights = localPlayer.lights;
+      scene.remove(localPlayer.mesh.root);
+      localPlayer.mesh = createPlaneMesh(localPlayer.slot);
+      setPlaneLights(localPlayer.mesh, oldLights);
+      scene.add(localPlayer.mesh.root);
+    }
+
+    /* =========================================================================
+       6. MULTIPLAYER MANAGER (NUMBERS-ONLY PEERJS + INTERPOLATION)
+       ========================================================================= */
+    const remotePlayers = new Map();
+
+    const MP = (function () {
+      let peer = null;
+      let mode = "solo"; // "solo" | "host" | "client"
+      let roomCode = "";
+      let hostConn = null;
+      const clientConns = new Map();
+      let sendAccum = 0;
+      const usedSlots = new Set([0]);
+
+      function setStatus(state, labelText) {
+        UI.mpDot.className = "";
+        if (state === "online") UI.mpDot.classList.add("online");
+        else if (state === "connecting") UI.mpDot.classList.add("connecting");
+        UI.mpLabel.textContent = labelText;
+      }
+
+      function updateRoomUI() {
+        const active = mode !== "solo";
+        UI.mpIdle.style.display = active ? "none" : "inline-flex";
+        UI.mpActive.style.display = active ? "inline-flex" : "none";
+        UI.roomBadge.textContent = roomCode || "0000";
+        UI.playerBadge.textContent = (1 + remotePlayers.size) + "/" + CONFIG.MAX_PLAYERS;
+      }
+
+      // Strictly 4-digit numeric-only room code (0-9 only)
+      function generateNumericCode() {
+        let out = "";
+        for (let i = 0; i < 4; i++) {
+          out += Math.floor(Math.random() * 10).toString();
+        }
+        return out;
+      }
+
+      function ensureRemotePlayer(id, slot) {
+        let rp = remotePlayers.get(id);
+        if (!rp) {
+          const mesh = createPlaneMesh(slot);
+          scene.add(mesh.root);
+          rp = {
+            id: id,
+            slot: slot,
+            mesh: mesh,
+            curPos: new THREE.Vector3(0, 32, 20),
+            targetPos: new THREE.Vector3(0, 32, 20),
+            curYaw: Math.PI,
+            targetYaw: Math.PI,
+            curPitch: 0,
+            targetPitch: 0,
+            curRoll: 0,
+            targetRoll: 0,
+            speed: CONFIG.CRUISE_SPEED,
+            propSpeed: 28,
+            smoke: false,
+            lights: false,
+            chimeSeq: 0,
+            smokeTimer: 0,
+            initialized: false
+          };
+          remotePlayers.set(id, rp);
+          updateRoomUI();
+        }
+        return rp;
+      }
+
+      function removeRemotePlayer(id) {
+        const rp = remotePlayers.get(id);
+        if (rp) {
+          scene.remove(rp.mesh.root);
+          remotePlayers.delete(id);
+          updateRoomUI();
+        }
+      }
+
+      function applyRemoteState(id, data) {
+        const rp = ensureRemotePlayer(id, data.slot || 0);
+        rp.targetPos.set(data.x, data.y, data.z);
+        rp.targetYaw = data.yaw;
+        rp.targetPitch = data.pitch || 0;
+        rp.targetRoll = data.roll || 0;
+        rp.speed = data.speed || CONFIG.CRUISE_SPEED;
+        rp.propSpeed = data.propSpeed || 28;
+        rp.smoke = !!data.smoke;
+
+        if (!rp.initialized) {
+          rp.curPos.copy(rp.targetPos);
+          rp.curYaw = rp.targetYaw;
+          rp.initialized = true;
+        }
+        if (rp.lights !== !!data.lights) {
+          rp.lights = !!data.lights;
+          setPlaneLights(rp.mesh, rp.lights);
+        }
+        if (data.chimeSeq && data.chimeSeq !== rp.chimeSeq) {
+          rp.chimeSeq = data.chimeSeq;
+          triggerChimeEffect(rp.mesh);
+          AudioEngine.playSkyChime(0.92 + rp.slot * 0.08);
+        }
+      }
+
+      function getRingMask() {
+        return skyRings.map(function (r) { return r.lit ? 1 : 0; });
+      }
+
+      function applyRingMask(arr) {
+        if (!Array.isArray(arr)) return;
+        for (let i = 0; i < arr.length && i < skyRings.length; i++) {
+          if (arr[i] && !skyRings[i].lit) setRingLit(i, false);
+        }
+      }
+
+      function buildLocalPacket() {
+        return {
+          slot: localPlayer.slot,
+          x: +localPlayer.pos.x.toFixed(2),
+          y: +localPlayer.pos.y.toFixed(2),
+          z: +localPlayer.pos.z.toFixed(2),
+          yaw: +localPlayer.yaw.toFixed(3),
+          pitch: +localPlayer.pitch.toFixed(3),
+          roll: +localPlayer.roll.toFixed(3),
+          speed: +localPlayer.speed.toFixed(2),
+          propSpeed: +localPlayer.propSpeed.toFixed(1),
+          smoke: localPlayer.smoke ? 1 : 0,
+          lights: localPlayer.lights ? 1 : 0,
+          chimeSeq: localPlayer.chimeSeq
+        };
+      }
+
+      function broadcastRings() {
+        if (mode !== "host") return;
+        const msg = { type: "rings", lit: getRingMask() };
+        clientConns.forEach(function (entry) {
+          if (entry.conn && entry.conn.open) entry.conn.send(msg);
+        });
+      }
+
+      function notifyRingLit(index) {
+        if (mode === "host") {
+          broadcastRings();
+        } else if (mode === "client" && hostConn && hostConn.open) {
+          hostConn.send({ type: "ringLit", index: index });
+        }
+      }
+
+      function allocateSlot() {
+        for (let s = 1; s < CONFIG.MAX_PLAYERS; s++) {
+          if (!usedSlots.has(s)) {
+            usedSlots.add(s);
+            return s;
+          }
+        }
+        return -1;
+      }
+
+      function leave(silent) {
+        if (peer) {
+          try { peer.destroy(); } catch (e) {}
+          peer = null;
+        }
+        hostConn = null;
+        clientConns.clear();
+        usedSlots.clear();
+        usedSlots.add(0);
+        Array.from(remotePlayers.keys()).forEach(removeRemotePlayer);
+        mode = "solo";
+        roomCode = "";
+        if (localPlayer.slot !== 0) rebuildLocalLivery(0);
+        setStatus("offline", "Solo");
+        updateRoomUI();
+        if (!silent) showToast("Returned to Solo Flight");
+      }
+
+      function hostRoom() {
+        if (typeof Peer === "undefined") {
+          showToast("Offline — Continuing in Solo Flight");
+          return;
+        }
+        leave(true);
+        roomCode = generateNumericCode();
+        mode = "host";
+        setStatus("connecting", "Hosting...");
+        updateRoomUI();
+
+        try {
+          peer = new Peer(CONFIG.ROOM_PREFIX + roomCode, { debug: 0 });
+        } catch (e) {
+          leave(true);
+          showToast("Multiplayer unavailable — Solo Flight active");
+          return;
+        }
+
+        peer.on("open", function () {
+          setStatus("online", "Host");
+          showToast("Room " + roomCode + " ready! Tap code to copy.");
+          copyRoomCode();
+        });
+
+        peer.on("connection", function (conn) {
+          const slot = allocateSlot();
+          if (slot === -1) {
+            conn.on("open", function () {
+              conn.send({ type: "full" });
+              setTimeout(function () { conn.close(); }, 250);
+            });
+            return;
+          }
+
+          const entry = { conn: conn, slot: slot, state: null };
+          clientConns.set(conn.peer, entry);
+
+          conn.on("open", function () {
+            conn.send({ type: "welcome", slot: slot, lit: getRingMask() });
+            showToast("Pilot #" + (slot + 1) + " joined the skies!");
+          });
+
+          conn.on("data", function (msg) {
+            if (!msg || typeof msg !== "object") return;
+            if (msg.type === "state" && msg.state) {
+              msg.state.slot = slot;
+              entry.state = msg.state;
+              applyRemoteState(conn.peer, msg.state);
+            } else if (msg.type === "ringLit" && typeof msg.index === "number") {
+              if (setRingLit(msg.index, false)) broadcastRings();
+            }
+          });
+
+          conn.on("close", function () {
+            usedSlots.delete(slot);
+            clientConns.delete(conn.peer);
+            removeRemotePlayer(conn.peer);
+            showToast("Pilot #" + (slot + 1) + " left");
+          });
+
+          conn.on("error", function () {
+            usedSlots.delete(slot);
+            clientConns.delete(conn.peer);
+            removeRemotePlayer(conn.peer);
+          });
+        });
+
+        peer.on("error", function (err) {
+          if (err && err.type === "unavailable-id") {
+            hostRoom();
+          } else {
+            leave(true);
+            showToast("Could not host online — Solo Flight active");
+          }
+        });
+      }
+
+      function joinRoom(rawCode) {
+        if (typeof Peer === "undefined") {
+          showToast("Offline — Continuing in Solo Flight");
+          return;
+        }
+        const digits = (rawCode || "").replace(/\D/g, "").slice(0, 4);
+        if (digits.length !== 4) {
+          showToast("Enter a 4-digit room number");
+          return;
+        }
+        leave(true);
+        roomCode = digits;
+        mode = "client";
+        setStatus("connecting", "Joining...");
+        updateRoomUI();
+
+        try {
+          peer = new Peer({ debug: 0 });
+        } catch (e) {
+          leave(true);
+          showToast("Multiplayer unavailable — Solo Flight active");
+          return;
+        }
+
+        const timeout = setTimeout(function () {
+          if (mode === "client" && (!hostConn || !hostConn.open)) {
+            leave(true);
+            showToast("Room " + digits + " not found — Solo Flight active");
+          }
+        }, 9000);
+
+        peer.on("open", function () {
+          hostConn = peer.connect(CONFIG.ROOM_PREFIX + roomCode, { reliable: false });
+          hostConn.on("open", function () {
+            clearTimeout(timeout);
+            setStatus("online", "Co-op");
+          });
+          hostConn.on("data", function (msg) {
+            if (!msg || typeof msg !== "object") return;
+            if (msg.type === "full") {
+              leave(true);
+              showToast("Room " + digits + " is full (4/4)");
+            } else if (msg.type === "welcome") {
+              rebuildLocalLivery(msg.slot);
+              applyRingMask(msg.lit);
+              showToast("Joined Room " + roomCode + " (" + CONFIG.LIVERIES[localPlayer.slot].name + " Plane)");
+            } else if (msg.type === "rings") {
+              applyRingMask(msg.lit);
+            } else if (msg.type === "world" && msg.players) {
+              const seen = new Set();
+              Object.keys(msg.players).forEach(function (pid) {
+                if (pid === peer.id) return;
+                seen.add(pid);
+                applyRemoteState(pid, msg.players[pid]);
+              });
+              Array.from(remotePlayers.keys()).forEach(function (id) {
+                if (!seen.has(id)) removeRemotePlayer(id);
+              });
+            }
+          });
+          hostConn.on("close", function () {
+            clearTimeout(timeout);
+            leave(true);
+            showToast("Disconnected from Host — Solo Flight active");
+          });
+          hostConn.on("error", function () {
+            clearTimeout(timeout);
+            leave(true);
+            showToast("Connection lost — Solo Flight active");
+          });
+        });
+
+        peer.on("error", function () {
+          clearTimeout(timeout);
+          leave(true);
+          showToast("Could not connect to Room " + digits);
+        });
+      }
+
+      function copyRoomCode() {
+        if (!roomCode) return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(roomCode).then(function () {
+            showToast("Copied Room Number: " + roomCode, 1800);
+          }).catch(function () {});
+        }
+      }
+
+      function tickNetwork(dt) {
+        if (mode === "solo" || !peer) return;
+        sendAccum += dt;
+        if (sendAccum < 1 / CONFIG.NETWORK_HZ) return;
+        sendAccum = 0;
+
+        const state = buildLocalPacket();
+        if (mode === "host") {
+          const snapshot = {};
+          snapshot[peer.id] = state;
+          clientConns.forEach(function (entry, pid) {
+            if (entry.state) snapshot[pid] = entry.state;
+          });
+          const payload = { type: "world", players: snapshot };
+          clientConns.forEach(function (entry) {
+            if (entry.conn && entry.conn.open) entry.conn.send(payload);
+          });
+        } else if (mode === "client" && hostConn && hostConn.open) {
+          hostConn.send({ type: "state", state: state });
+        }
+      }
+
+      function interpolateRemotes(dt) {
+        const alpha = 1.0 - Math.exp(-10.5 * dt);
+        remotePlayers.forEach(function (rp) {
+          rp.curPos.lerp(rp.targetPos, alpha);
+
+          let diff = rp.targetYaw - rp.curYaw;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          rp.curYaw += diff * alpha;
+
+          rp.curPitch += (rp.targetPitch - rp.curPitch) * alpha;
+          rp.curRoll += (rp.targetRoll - rp.curRoll) * alpha;
+
+          rp.mesh.root.position.copy(rp.curPos);
+          rp.mesh.root.rotation.order = "YXZ";
+          rp.mesh.root.rotation.set(-rp.curPitch, rp.curYaw, rp.curRoll);
+
+          rp.mesh.propGroup.rotation.z += rp.propSpeed * dt;
+          updatePlaneEffects(rp.mesh, dt);
+
+          if (rp.smoke) {
+            rp.smokeTimer += dt;
+            if (rp.smokeTimer > 0.09) {
+              rp.smokeTimer = 0;
+              const bx = rp.curPos.x - Math.sin(rp.curYaw) * 2.8;
+              const by = rp.curPos.y - Math.sin(rp.curPitch) * 2.2;
+              const bz = rp.curPos.z - Math.cos(rp.curYaw) * 2.8;
+              spawnSmokePuff(bx, by, bz, rp.mesh.smokeColor, 1.0);
+            }
+          }
+        });
+      }
+
+      // Enforce strictly numbers-only input on the Join field
+      UI.roomInput.addEventListener("input", function () {
+        const clean = UI.roomInput.value.replace(/\D/g, "").slice(0, 4);
+        if (UI.roomInput.value !== clean) UI.roomInput.value = clean;
+      });
+      UI.roomInput.addEventListener("keydown", function (e) {
+        e.stopPropagation();
+        if (e.key === "Enter") {
+          UI.roomInput.blur();
+          joinRoom(UI.roomInput.value);
+        }
+      });
+
+      UI.btnHost.addEventListener("click", function () { AudioEngine.init(); hostRoom(); });
+      UI.btnJoin.addEventListener("click", function () { AudioEngine.init(); joinRoom(UI.roomInput.value); });
+      UI.btnLeave.addEventListener("click", function () { leave(false); });
+      UI.roomBadge.addEventListener("click", copyRoomCode);
+
+      return { tickNetwork, interpolateRemotes, notifyRingLit };
+    })();
+
+    /* =========================================================================
+       7. RESPONSIVE INPUT MANAGER (KEYBOARD + MOBILE FLIGHT CONTROLS)
+       ========================================================================= */
+    const Input = {
+      up: false,
+      down: false,
+      left: false,
+      right: false,
+      boost: false,
+      glide: false,
+      stickX: 0, // -1 left .. +1 right
+      stickY: 0  // -1 up (climb) .. +1 down (dive)
+    };
+
+    let cameraMode = 0;
+    const CAMERA_NAMES = ["Chase Cam", "Scenic Vista Cam", "Nose / Propeller Cam"];
+    let twilightBlend = 0;
+
+    function actionSmoke() {
+      localPlayer.smoke = !localPlayer.smoke;
+      UI.smokeBadge.style.display = localPlayer.smoke ? "inline" : "none";
+      const btn = document.getElementById("t-smoke");
+      if (btn) btn.classList.toggle("active", localPlayer.smoke);
+      showToast(localPlayer.smoke ? "Smoke Trail On" : "Smoke Trail Off", 1500);
+    }
+
+    function actionChime() {
+      localPlayer.chimeSeq++;
+      triggerChimeEffect(localPlayer.mesh);
+      AudioEngine.playSkyChime(0.92 + localPlayer.slot * 0.08);
+    }
+
+    function actionLights() {
+      localPlayer.lights = !localPlayer.lights;
+      setPlaneLights(localPlayer.mesh, localPlayer.lights);
+      const btn = document.getElementById("t-lights");
+      if (btn) btn.classList.toggle("active", localPlayer.lights);
+      showToast(localPlayer.lights ? "Amber Twilight • Nav Lights On" : "Golden Hour • Nav Lights Off", 1800);
+    }
+
+    function actionCamera() {
+      cameraMode = (cameraMode + 1) % 3;
+      showToast("Camera: " + CAMERA_NAMES[cameraMode], 1400);
+    }
+
+    // Keyboard Controls
+    window.addEventListener("keydown", function (e) {
+      if (document.activeElement === UI.roomInput) return;
+      AudioEngine.init();
+      const k = e.code;
+      if (k === "KeyW" || k === "ArrowUp") Input.up = true;
+      else if (k === "KeyS" || k === "ArrowDown") Input.down = true;
+      else if (k === "KeyA" || k === "ArrowLeft") Input.left = true;
+      else if (k === "KeyD" || k === "ArrowRight") Input.right = true;
+      else if (k === "ShiftLeft" || k === "ShiftRight") Input.boost = true;
+      else if (k === "Space") { Input.glide = true; e.preventDefault(); }
+      else if (k === "KeyF" && !e.repeat) actionSmoke();
+      else if (k === "KeyH" && !e.repeat) actionChime();
+      else if (k === "KeyL" && !e.repeat) actionLights();
+      else if (k === "KeyC" && !e.repeat) actionCamera();
+    });
+
+    window.addEventListener("keyup", function (e) {
+      const k = e.code;
+      if (k === "KeyW" || k === "ArrowUp") Input.up = false;
+      else if (k === "KeyS" || k === "ArrowDown") Input.down = false;
+      else if (k === "KeyA" || k === "ArrowLeft") Input.left = false;
+      else if (k === "KeyD" || k === "ArrowRight") Input.right = false;
+      else if (k === "ShiftLeft" || k === "ShiftRight") Input.boost = false;
+      else if (k === "Space") Input.glide = false;
+    });
+
+    window.addEventListener("blur", function () {
+      Input.up = Input.down = Input.left = Input.right = Input.boost = Input.glide = false;
+      Input.stickX = 0;
+      Input.stickY = 0;
+    });
+
+    // Virtual Analog Flight Thumbstick (Pointer Capture Multi-Touch Safe)
+    const stickBase = document.getElementById("stick-base");
+    const stickKnob = document.getElementById("stick-knob");
+    let stickPointerId = null;
+    const STICK_MAX_R = 42;
+
+    function updateStickFromPointer(e) {
+      const rect = stickBase.getBoundingClientRect();
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      let dx = e.clientX - cx;
+      let dy = e.clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > STICK_MAX_R) {
+        dx = (dx / dist) * STICK_MAX_R;
+        dy = (dy / dist) * STICK_MAX_R;
+      }
+      stickKnob.style.transform = "translate(" + dx.toFixed(1) + "px, " + dy.toFixed(1) + "px)";
+      const nx = dx / STICK_MAX_R;
+      const ny = dy / STICK_MAX_R;
+      Input.stickX = Math.abs(nx) < 0.08 ? 0 : nx;
+      Input.stickY = Math.abs(ny) < 0.08 ? 0 : ny;
+    }
+
+    function resetStick() {
+      stickPointerId = null;
+      stickBase.classList.remove("active");
+      stickKnob.style.transform = "translate(0px, 0px)";
+      Input.stickX = 0;
+      Input.stickY = 0;
+    }
+
+    stickBase.addEventListener("pointerdown", function (e) {
+      e.preventDefault();
+      AudioEngine.init();
+      stickPointerId = e.pointerId;
+      stickBase.classList.add("active");
+      if (stickBase.setPointerCapture) {
+        try { stickBase.setPointerCapture(e.pointerId); } catch (err) {}
+      }
+      updateStickFromPointer(e);
+    }, { passive: false });
+
+    stickBase.addEventListener("pointermove", function (e) {
+      if (e.pointerId !== stickPointerId) return;
+      e.preventDefault();
+      updateStickFromPointer(e);
+    }, { passive: false });
+
+    stickBase.addEventListener("pointerup", function (e) {
+      if (e.pointerId === stickPointerId) resetStick();
+    });
+    stickBase.addEventListener("pointercancel", function (e) {
+      if (e.pointerId === stickPointerId) resetStick();
+    });
+
+    // Touch Pedals & Quick Buttons
+    function bindHoldButton(el, prop) {
+      if (!el) return;
+      el.addEventListener("pointerdown", function (e) {
+        e.preventDefault();
+        AudioEngine.init();
+        Input[prop] = true;
+        el.classList.add("pressed");
+        if (el.setPointerCapture) {
+          try { el.setPointerCapture(e.pointerId); } catch (err) {}
+        }
+      }, { passive: false });
+      const off = function (e) {
+        e.preventDefault();
+        Input[prop] = false;
+        el.classList.remove("pressed");
+      };
+      el.addEventListener("pointerup", off, { passive: false });
+      el.addEventListener("pointercancel", off, { passive: false });
+      el.addEventListener("lostpointercapture", off, { passive: false });
+    }
+
+    function bindTapButton(el, fn) {
+      if (!el) return;
+      el.addEventListener("pointerdown", function (e) {
+        e.preventDefault();
+        AudioEngine.init();
+        el.classList.add("pressed");
+        fn();
+      }, { passive: false });
+      const off = function () { el.classList.remove("pressed"); };
+      el.addEventListener("pointerup", off);
+      el.addEventListener("pointercancel", off);
+    }
+
+    bindHoldButton(document.getElementById("t-boost"), "boost");
+    bindHoldButton(document.getElementById("t-glide"), "glide");
+    bindTapButton(document.getElementById("t-smoke"), actionSmoke);
+    bindTapButton(document.getElementById("t-chime"), actionChime);
+    bindTapButton(document.getElementById("t-lights"), actionLights);
+    bindTapButton(document.getElementById("t-cam"), actionCamera);
+
+    // Auto-enable Touch Controls on Touch Devices + HUD Toggle
+    const isTouchDevice = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0);
+    if (isTouchDevice) {
+      document.body.classList.add("touch-mode");
+      UI.btnTouchToggle.classList.add("active");
+    }
+
+    UI.btnTouchToggle.addEventListener("click", function () {
+      AudioEngine.init();
+      const on = document.body.classList.toggle("touch-mode");
+      UI.btnTouchToggle.classList.toggle("active", on);
+    });
+
+    UI.btnAudio.addEventListener("click", function () {
+      AudioEngine.toggleMute();
+    });
+
+    document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+    document.addEventListener("gesturestart", function (e) { e.preventDefault(); });
+
+    /* =========================================================================
+       8. MAIN LOOP & RESIZE HANDLER
+       ========================================================================= */
+    const clock = new THREE.Clock();
+    const camPosCur = new THREE.Vector3(0, startGround + 28, 36);
+    const camLookCur = new THREE.Vector3(0, startGround + 22, 8);
+    const tempDummy = new THREE.Object3D();
+    let draftSparkleTimer = 0;
+
+    function updateLocalPlane(dt) {
+      const p = localPlayer;
+
+      // Combine Keyboard & Analog Thumbstick Inputs
+      const keySteer = (Input.left ? 1 : 0) - (Input.right ? 1 : 0);
+      const steerInput = Math.max(-1, Math.min(1, keySteer - Input.stickX));
+
+      const keyPitch = (Input.up ? 1 : 0) - (Input.down ? 1 : 0);
+      const pitchInput = Math.max(-1, Math.min(1, keyPitch - Input.stickY));
+
+      // Check Co-op Slipstream Drafting near any friend plane
+      let isDrafting = false;
+      remotePlayers.forEach(function (rp) {
+        if (p.pos.distanceTo(rp.curPos) < CONFIG.DRAFT_RANGE) {
+          isDrafting = true;
+        }
+      });
+      p.drafting = isDrafting;
+      UI.draftBadge.style.display = isDrafting ? "inline" : "none";
+
+      // Smooth Banking & Yaw Turning (with gentle auto-leveling when released)
+      const targetRoll = -steerInput * 0.56;
+      const rollSmooth = 1.0 - Math.exp(-(Math.abs(steerInput) > 0.05 ? 5.6 : 4.2) * dt);
+      p.roll += (targetRoll - p.roll) * rollSmooth;
+
+      // Yaw follows bank smoothly so turns feel airy and graceful
+      p.yaw += (-p.roll) * 1.85 * dt;
+
+      // Smooth Pitch Control with safe angle limits + gentle auto-level
+      const maxPitch = 0.52;
+      if (Math.abs(pitchInput) > 0.05) {
+        p.pitch += pitchInput * 1.15 * dt;
+      } else {
+        p.pitch *= Math.exp(-2.4 * dt);
+      }
+      p.pitch = Math.max(-maxPitch, Math.min(maxPitch, p.pitch));
+
+      // Relaxed Airspeed Management (Boost, Cruise, Glide, Co-op Draft, Gentle Climb Gravity)
+      let targetSpeed = CONFIG.CRUISE_SPEED;
+      if (Input.boost) targetSpeed = CONFIG.BOOST_SPEED;
+      else if (Input.glide) targetSpeed = CONFIG.GLIDE_SPEED;
+      if (isDrafting) targetSpeed += 5.2;
+
+      // Subtle natural airspeed bleed when climbing, boost when gently diving
+      targetSpeed -= Math.sin(p.pitch) * 4.8;
+      p.speed += (targetSpeed - p.speed) * (1.0 - Math.exp(-3.0 * dt));
+
+      // Move forward along 3D flight heading
+      const cosP = Math.cos(p.pitch);
+      const vx = Math.sin(p.yaw) * cosP * p.speed;
+      const vy = Math.sin(p.pitch) * p.speed;
+      const vz = Math.cos(p.yaw) * cosP * p.speed;
+
+      p.pos.x += vx * dt;
+      p.pos.y += vy * dt;
+      p.pos.z += vz * dt;
+
+      // Gentle World Boundary Turn-Back Cushion
+      const distFromCenter = Math.hypot(p.pos.x, p.pos.z);
+      if (distFromCenter > CONFIG.PLAYABLE_RADIUS) {
+        const inwardYaw = Math.atan2(-p.pos.x, -p.pos.z);
+        let diff = inwardYaw - p.yaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        p.yaw += diff * 1.6 * dt;
+        const clampScale = (CONFIG.PLAYABLE_RADIUS + 14) / distFromCenter;
+        if (distFromCenter > CONFIG.PLAYABLE_RADIUS + 14) {
+          p.pos.x *= clampScale;
+          p.pos.z *= clampScale;
+        }
+      }
+
+      // Soft Altitude Ceiling
+      if (p.pos.y > CONFIG.MAX_ALTITUDE) {
+        p.pos.y = CONFIG.MAX_ALTITUDE;
+        if (p.pitch > 0) p.pitch *= Math.exp(-6.0 * dt);
+      }
+
+      // Forgiving Terrain & Water Safety Cushion (gently lifts instead of crashing)
+      const groundH = getTerrainHeight(p.pos.x, p.pos.z);
+      const surfaceY = Math.max(CONFIG.WATER_LEVEL, groundH);
+      const minSafeY = surfaceY + CONFIG.MIN_ALT_CLEARANCE;
+      p.gustCooldown = Math.max(0, p.gustCooldown - dt);
+
+      if (p.pos.y < minSafeY) {
+        const overWater = groundH < CONFIG.WATER_LEVEL;
+        p.pos.y += (minSafeY - p.pos.y) * (1.0 - Math.exp(-10.0 * dt)) + 2.4 * dt;
+        if (p.pitch < 0.14) p.pitch += (0.18 - p.pitch) * (1.0 - Math.exp(-7.5 * dt));
+
+        if (p.gustCooldown <= 0) {
+          p.gustCooldown = 0.65;
+          AudioEngine.playSoftGust();
+          spawnSmokePuff(p.pos.x, surfaceY + 0.8, p.pos.z, overWater ? 0xd9fbff : 0xfff0d4, 1.35);
+        }
+      }
+
+      // Apply Plane Transform
+      p.mesh.root.position.copy(p.pos);
+      p.mesh.root.rotation.order = "YXZ";
+      p.mesh.root.rotation.set(-p.pitch, p.yaw, p.roll);
+
+      // Front Propeller Spin & Blur Disc Opacity
+      p.propSpeed = 20 + p.speed * 0.95 + (Input.boost ? 12 : 0);
+      p.mesh.propGroup.rotation.z += p.propSpeed * dt;
+      p.mesh.blurDiscMat.opacity = Math.min(0.32, 0.12 + (p.speed / 45) * 0.18);
+
+      updatePlaneEffects(p.mesh, dt);
+
+      // Colorful Smoke Trail
+      if (p.smoke) {
+        p.smokeTimer += dt;
+        if (p.smokeTimer > 0.065) {
+          p.smokeTimer = 0;
+          const tailX = p.pos.x - Math.sin(p.yaw) * cosP * 2.9;
+          const tailY = p.pos.y - Math.sin(p.pitch) * 2.9;
+          const tailZ = p.pos.z - Math.cos(p.yaw) * cosP * 2.9;
+          spawnSmokePuff(tailX, tailY, tailZ, p.mesh.smokeColor, 1.0);
+        }
+      }
+
+      // Subtle Golden Sparkles when Co-op Drafting
+      if (isDrafting) {
+        draftSparkleTimer += dt;
+        if (draftSparkleTimer > 0.18) {
+          draftSparkleTimer = 0;
+          spawnSparkleBurst(p.pos.x, p.pos.y, p.pos.z, 2, 0xffe478);
+        }
+      }
+
+      // Update Flight Telemetry & Procedural Audio
+      UI.speedVal.textContent = Math.round(p.speed * 3.1);
+      UI.altVal.textContent = Math.max(0, Math.round(p.pos.y - CONFIG.WATER_LEVEL));
+      AudioEngine.updateFlightAudio(p.speed, p.pos.y - CONFIG.WATER_LEVEL, Input.boost || isDrafting, Input.glide);
+
+      // Check 8 Golden Sky Rings
+      for (let i = 0; i < skyRings.length; i++) {
+        const r = skyRings[i];
+        if (!r.lit) {
+          const d = Math.hypot(p.pos.x - r.x, p.pos.y - r.y, p.pos.z - r.z);
+          if (d < CONFIG.RING_TRIGGER_DIST) {
+            if (setRingLit(i, false)) MP.notifyRingLit(i);
+          }
+        }
+      }
+    }
+
+    function updateWorldEffects(dt, elapsed) {
+      // Smoothly transition Golden Hour <-> Amber Twilight
+      const targetMood = localPlayer.lights ? 1.0 : 0.0;
+      if (Math.abs(twilightBlend - targetMood) > 0.001) {
+        twilightBlend += (targetMood - twilightBlend) * (1.0 - Math.exp(-2.8 * dt));
+        const g = CONFIG.MOODS.golden;
+        const t = CONFIG.MOODS.twilight;
+        skyUniforms.uTopColor.value.copy(g.skyTop).lerp(t.skyTop, twilightBlend);
+        skyUniforms.uMidColor.value.copy(g.skyMid).lerp(t.skyMid, twilightBlend);
+        skyUniforms.uHorizonColor.value.copy(g.skyHorizon).lerp(t.skyHorizon, twilightBlend);
+        skyUniforms.uSunDir.value.copy(g.sunDir).lerp(t.sunDir, twilightBlend).normalize();
+        scene.fog.color.copy(g.fog).lerp(t.fog, twilightBlend);
+        scene.fog.density = g.fogDensity + (t.fogDensity - g.fogDensity) * twilightBlend;
+        sunLight.color.copy(g.sunColor).lerp(t.sunColor, twilightBlend);
+        sunLight.intensity = g.sunIntensity + (t.sunIntensity - g.sunIntensity) * twilightBlend;
+        hemiLight.color.copy(g.hemiSky).lerp(t.hemiSky, twilightBlend);
+        hemiLight.groundColor.copy(g.hemiGround).lerp(t.hemiGround, twilightBlend);
+        hemiLight.intensity = g.hemiIntensity + (t.hemiIntensity - g.hemiIntensity) * twilightBlend;
+      }
+
+      // Texel-snapped shadow frustum centered around player plane
+      const snap = 3.0;
+      const sx = Math.round(localPlayer.pos.x / snap) * snap;
+      const sz = Math.round(localPlayer.pos.z / snap) * snap;
+      const sy = Math.max(0, Math.round(localPlayer.pos.y / snap) * snap);
+      sunLight.target.position.set(sx, sy - 8, sz);
+      sunLight.position.copy(skyUniforms.uSunDir.value).multiplyScalar(135).add(sunLight.target.position);
+      skyDome.position.copy(localPlayer.pos);
+
+      // Gentle sea shimmer
+      worldSurfaces.waterMesh.position.y = CONFIG.WATER_LEVEL + Math.sin(elapsed * 0.9) * 0.08;
+
+      // Drift Low-Poly Clouds
+      if (cloudMesh) {
+        for (let i = 0; i < cloudInstances.length; i++) {
+          const c = cloudInstances[i];
+          c.x += c.speed * dt;
+          if (c.x > 330) c.x = -330;
+          tempDummy.position.set(c.x, c.y, c.z);
+          tempDummy.rotation.set(0, i * 0.25, 0);
+          tempDummy.scale.set(c.sx, c.sy, c.sz);
+          tempDummy.updateMatrix();
+          cloudMesh.setMatrixAt(i, tempDummy.matrix);
+        }
+        cloudMesh.instanceMatrix.needsUpdate = true;
+      }
+
+      // Gently Bob Hot Air Balloons
+      if (balloonEnvelopeMesh && balloonBasketMesh) {
+        for (let i = 0; i < balloonInstances.length; i++) {
+          const b = balloonInstances[i];
+          const bobY = b.baseY + Math.sin(elapsed * 0.65 + b.phase) * 3.2;
+          const rotY = elapsed * b.spin;
+
+          tempDummy.position.set(b.x, bobY, b.z);
+          tempDummy.rotation.set(0, rotY, 0);
+          tempDummy.scale.set(1, 1, 1);
+          tempDummy.updateMatrix();
+          balloonEnvelopeMesh.setMatrixAt(i, tempDummy.matrix);
+
+          tempDummy.position.set(b.x, bobY - 6.6, b.z);
+          tempDummy.updateMatrix();
+          balloonBasketMesh.setMatrixAt(i, tempDummy.matrix);
+        }
+        balloonEnvelopeMesh.instanceMatrix.needsUpdate = true;
+        balloonBasketMesh.instanceMatrix.needsUpdate = true;
+      }
+
+      // Animate Sky Rings & Update Compass to Nearest Unlit Ring
+      let nearest = null;
+      let nearestDist = Infinity;
+
+      for (let i = 0; i < skyRings.length; i++) {
+        const r = skyRings[i];
+        r.group.position.y = r.y + Math.sin(elapsed * 1.5 + i) * 0.65;
+        if (!r.lit) {
+          r.shimmer.material.opacity = 0.13 + Math.sin(elapsed * 2.6 + i) * 0.06;
+          const d = Math.hypot(r.x - localPlayer.pos.x, r.z - localPlayer.pos.z);
+          if (d < nearestDist) {
+            nearestDist = d;
+            nearest = r;
+          }
+        } else {
+          r.pillar.material.opacity = 0.18 + Math.sin(elapsed * 2.0 + i) * 0.06;
+        }
+      }
+
+      if (nearest) {
+        const worldAngle = Math.atan2(nearest.x - localPlayer.pos.x, nearest.z - localPlayer.pos.z);
+        const relAngle = localPlayer.yaw - worldAngle;
+        UI.compassArrow.style.transform = "rotate(" + (relAngle * 180 / Math.PI).toFixed(1) + "deg)";
+        UI.compassDist.textContent = Math.round(nearestDist) + "m";
+        const dy = nearest.y - localPlayer.pos.y;
+        UI.compassAlt.textContent = dy > 6 ? "▲" : (dy < -6 ? "▼" : "•");
+      } else {
+        UI.compassArrow.style.transform = "rotate(0deg)";
+        UI.compassDist.textContent = "All Lit!";
+        UI.compassAlt.textContent = "";
+      }
+
+      // Update Smoke Puffs
+      for (let i = smokePool.length - 1; i >= 0; i--) {
+        const s = smokePool[i];
+        s.age += dt;
+        if (s.age >= s.maxAge) {
+          scene.remove(s.mesh);
+          s.mesh.material.dispose();
+          smokePool.splice(i, 1);
+          continue;
+        }
+        const f = s.age / s.maxAge;
+        s.mesh.scale.setScalar((0.65 + f * 2.4) * s.baseScale);
+        s.mesh.material.opacity = (1.0 - f) * 0.68;
+        s.mesh.rotation.y += dt * 0.7;
+      }
+
+      // Update Golden Sparkles
+      for (let i = sparklePool.length - 1; i >= 0; i--) {
+        const sp = sparklePool[i];
+        sp.age += dt;
+        if (sp.age >= sp.maxAge) {
+          scene.remove(sp.mesh);
+          sp.mesh.material.dispose();
+          sparklePool.splice(i, 1);
+          continue;
+        }
+        const f = sp.age / sp.maxAge;
+        sp.mesh.position.x += sp.vx * dt;
+        sp.mesh.position.y += sp.vy * dt;
+        sp.mesh.position.z += sp.vz * dt;
+        sp.mesh.rotation.x += dt * 4.0;
+        sp.mesh.rotation.y += dt * 3.5;
+        sp.mesh.scale.setScalar(Math.max(0.01, 1.0 - f));
+        sp.mesh.material.opacity = 1.0 - f;
+      }
+    }
+
+    function updateCamera(dt) {
+      const p = localPlayer;
+      const sinY = Math.sin(p.yaw);
+      const cosY = Math.cos(p.yaw);
+      const cosP = Math.cos(p.pitch);
+      const sinP = Math.sin(p.pitch);
+
+      const desiredPos = new THREE.Vector3();
+      const desiredLook = new THREE.Vector3();
+
+      if (cameraMode === 0) {
+        // Chase Cam
+        desiredPos.set(
+          p.pos.x - sinY * 14.5,
+          p.pos.y + 4.8 - sinP * 3.5,
+          p.pos.z - cosY * 14.5
+        );
+        desiredLook.set(
+          p.pos.x + sinY * 12.0,
+          p.pos.y + 1.0 + sinP * 6.0,
+          p.pos.z + cosY * 12.0
+        );
+      } else if (cameraMode === 1) {
+        // Scenic Vista Cam (over-the-hill panoramic feel)
+        desiredPos.set(
+          p.pos.x - sinY * 26.0,
+          p.pos.y + 12.5 - sinP * 4.0,
+          p.pos.z - cosY * 26.0
+        );
+        desiredLook.set(
+          p.pos.x + sinY * 9.0,
+          p.pos.y + 0.5,
+          p.pos.z + cosY * 9.0
+        );
+      } else {
+        // Nose / Propeller Cam
+        desiredPos.set(
+          p.pos.x + sinY * cosP * 0.7,
+          p.pos.y + 1.45 + sinP * 0.7,
+          p.pos.z + cosY * cosP * 0.7
+        );
+        desiredLook.set(
+          p.pos.x + sinY * cosP * 24.0,
+          p.pos.y + 0.9 + sinP * 24.0,
+          p.pos.z + cosY * cosP * 24.0
+        );
+      }
+
+      // Keep chase/vista cameras cleanly above hills & water
+      if (cameraMode !== 2) {
+        const camGround = Math.max(CONFIG.WATER_LEVEL, getTerrainHeight(desiredPos.x, desiredPos.z));
+        if (desiredPos.y < camGround + 2.2) desiredPos.y = camGround + 2.2;
+      }
+
+      const posSmooth = cameraMode === 2 ? 1.0 - Math.exp(-26.0 * dt) : 1.0 - Math.exp(-6.2 * dt);
+      camPosCur.lerp(desiredPos, posSmooth);
+      camLookCur.lerp(desiredLook, 1.0 - Math.exp(-9.5 * dt));
+
+      camera.position.copy(camPosCur);
+      camera.lookAt(camLookCur);
+    }
+
+    function handleResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+    window.addEventListener("resize", handleResize);
+    window.addEventListener("orientationchange", function () { setTimeout(handleResize, 150); });
+
+    showToast("Welcome to Goldenwing Archipelago — Soar through all 8 Sky Rings!", 3800);
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
+
+      updateLocalPlane(dt);
+      MP.tickNetwork(dt);
+      MP.interpolateRemotes(dt);
+      updateWorldEffects(dt, elapsed);
+      updateCamera(dt);
+
+      renderer.render(scene, camera);
+    }
+    animate();
+  })();
+  </script>
+</body>
+</html>
